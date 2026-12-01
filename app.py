@@ -1364,7 +1364,36 @@ for _slug, _nom in _L1_NOMBRES.items():
 
 
 def _l1_slug(nombre):
-    return _L1_ALIAS.get(_l1_norm(nombre))
+    """Clave del escudo para un nombre de club. Primero busca el alias exacto;
+    si el nombre cargado en la tabla `partidos` es distinto (ej. "Paris Saint-
+    Germain FC", "Olympique Lyonnais 1950"), busca un alias contenido dentro
+    del nombre y, como último recurso, el más parecido."""
+    n = _l1_norm(nombre)
+    if not n:
+        return None
+    if n in _L1_ALIAS:
+        return _L1_ALIAS[n]
+    tokens = n.split()
+    for alias in sorted(_L1_ALIAS, key=lambda a: -len(a)):
+        at = alias.split()
+        if any(tokens[i:i + len(at)] == at for i in range(len(tokens) - len(at) + 1)):
+            return _L1_ALIAS[alias]
+    import difflib as _dl
+    cerca = _dl.get_close_matches(n, list(_L1_ALIAS), n=1, cutoff=0.8)
+    return _L1_ALIAS[cerca[0]] if cerca else None
+
+
+def _escudo_src(nombre):
+    """URL/data-URI del escudo de un club. Usa PRIMERO los escudos embebidos
+    (siempre cargan, no dependen de internet ni de hotlinking) y solo si el
+    club no está entre ellos cae a `url_escudo` (escudos_map.py)."""
+    slug = _l1_slug(nombre)
+    if slug in _L1_ESCUDOS_B64:
+        return _l1_uri(f"escudos_ligue1/{slug}.png", _L1_ESCUDOS_B64[slug])
+    try:
+        return url_escudo(nombre) or ""
+    except Exception:
+        return ""
 
 
 def _l1_hora_12(h):
@@ -1443,15 +1472,8 @@ def _l1_tira_html():
     escudos a los costados y horario (o marcador) en el centro. Sale de la
     tabla `partidos`; si está vacía, de la lista fija `_L1_TIRA`."""
     def _esc(nombre):
-        slug = _l1_slug(nombre)
         n = _html.escape(str(nombre))
-        if slug in _L1_ESCUDOS_B64:
-            src = _l1_uri(f"escudos_ligue1/{slug}.png", _L1_ESCUDOS_B64[slug])
-        else:
-            try:
-                src = url_escudo(nombre) or ""
-            except Exception:
-                src = ""
+        src = _escudo_src(nombre)
         if not src:
             return f'<span class="l1-esc l1-esc-vacio" title="{n}">🛡️</span>'
         return f'<span class="l1-esc"><img src="{src}" alt="{n}" title="{n}"></span>'
@@ -2618,8 +2640,26 @@ def _l1_dialogo_calendario():
             centro = f"{p['goles_local']} - {p['goles_visitante']}"
         else:
             centro = _l1_hora_12(h) if h else "TBC"
-        estadio = f" · {p['estadio']}" if p.get("estadio") else ""
-        st.markdown(f"{p['equipo_local']} **{centro}** {p['equipo_visitante']}{estadio}")
+        estadio = f" · {_html.escape(str(p['estadio']))}" if p.get("estadio") else ""
+
+        def _cal_esc(nombre):
+            src = _escudo_src(nombre)
+            if not src:
+                return '<span style="display:inline-block;width:32px;text-align:center;">🛡️</span>'
+            return (f'<img src="{src}" alt="{_html.escape(str(nombre))}" '
+                    'style="height:32px;width:32px;object-fit:contain;flex:0 0 32px;">')
+
+        st.markdown(
+            '<div style="display:flex;align-items:center;gap:10px;padding:6px 0;">'
+            f'<div style="flex:1 1 0;display:flex;align-items:center;justify-content:flex-end;gap:8px;text-align:right;">'
+            f'<span>{_html.escape(str(p["equipo_local"]))}</span>{_cal_esc(p["equipo_local"])}</div>'
+            f'<div style="flex:0 0 78px;text-align:center;font-weight:700;">{_html.escape(str(centro))}</div>'
+            f'<div style="flex:1 1 0;display:flex;align-items:center;justify-content:flex-start;gap:8px;">'
+            f'{_cal_esc(p["equipo_visitante"])}<span>{_html.escape(str(p["equipo_visitante"]))}</span></div>'
+            "</div>"
+            + (f'<div style="text-align:center;opacity:.6;font-size:.75rem;margin-top:-4px;">{estadio.lstrip(" · ")}</div>' if estadio else ""),
+            unsafe_allow_html=True,
+        )
 
 
 def _l1_ir_a_boleta():
@@ -3483,8 +3523,8 @@ def _mostrar_boleta_fragment(jugador_objetivo_id, jugador_objetivo_nombre, edita
                             elif gl_real == gv_real: signo_real = "X"
                             else:                    signo_real = "2"
 
-                        esc_l = url_escudo(local)    or ""
-                        esc_v = url_escudo(visitante) or ""
+                        esc_l = _escudo_src(local)
+                        esc_v = _escudo_src(visitante)
                         img_l = f'<img src="{esc_l}" class="fila-escudo">' if esc_l else "🛡️"
                         img_v = f'<img src="{esc_v}" class="fila-escudo">' if esc_v else "🛡️"
                         forma_l = _puntos_forma_html(local, forma_equipos_reciente)
