@@ -99,235 +99,44 @@ from zoneinfo import ZoneInfo
 
 import streamlit as st
 import streamlit.components.v1 as components
-import mercadopago
 from PIL import Image, ImageOps  # ya es dependencia de Streamlit, no hace falta instalar nada nuevo
 from database import conectar
 from escudos_map import url_escudo
 
 # ══════════════════════════════════════════════════════════════════════════
-# MERCADO PAGO — SDK y helpers de cobro de inscripción
+# PAGOS — Mercado Pago ELIMINADO.
+# Por ahora la inscripción se marca como pagada A MANO desde el Panel Admin
+# (botón "Marcar como pagada (manual)"). Cuando se agregue PayPal, se
+# reemplazan las funciones de más abajo.
 # ══════════════════════════════════════════════════════════════════════════
-sdk = mercadopago.SDK(st.secrets["MP_ACCESS_TOKEN"])
 
-# Pool chico y liviano solo para poder ponerle un límite de tiempo duro a
-# las llamadas a la API de Mercado Pago (ver `_con_timeout` más abajo).
+# Pool chico para poder ponerle un límite de tiempo duro a llamadas lentas
+# (por ejemplo a Supabase) y no colgar toda la página.
 _mp_executor = ThreadPoolExecutor(max_workers=4)
 
 
 def _con_timeout(func, *args, timeout=8, **kwargs):
-    """Ejecuta `func(*args, **kwargs)` con un límite de tiempo duro.
-
-    El SDK de Mercado Pago (y la librería `requests` que usa por debajo)
-    no tiene un timeout configurado por defecto: si la API de MP tarda
-    en responder, se demora, o la conexión se cuelga por lo que sea, la
-    llamada puede quedar esperando indefinidamente. Eso freezaba toda la
-    página (el jugador volvía de pagar y se quedaba con el spinner de
-    Streamlit girando para siempre, sin loguearlo ni mostrar ningún
-    error).
-
-    Acá corremos la llamada en un thread aparte y, si no contesta en
-    `timeout` segundos, la abandonamos y seguimos con la ejecución del
-    resto de la página en vez de quedarnos colgados esperándola. El
-    thread de la llamada lenta puede seguir corriendo en segundo plano
-    (Python no lo puede matar a la fuerza), pero ya no bloquea al
-    usuario ni a Streamlit.
-    """
+    """Ejecuta `func(*args, **kwargs)` con un límite de tiempo duro: si no
+    contesta en `timeout` segundos, se abandona la espera para no colgar
+    la página."""
     future = _mp_executor.submit(func, *args, **kwargs)
     try:
         return future.result(timeout=timeout)
     except _FutureTimeoutError:
         raise TimeoutError(
-            f"La API de Mercado Pago no respondió en {timeout}s (se abandonó "
-            "la espera para no colgar la página)."
+            f"La operación no respondió en {timeout}s (se abandonó la espera "
+            "para no colgar la página)."
         )
 
 
-def crear_preferencia_pago(jugador_id, nombre: str) -> str:
-    """Crea una preferencia de pago (Checkout Pro) para un jugador y
-    devuelve el link (init_point) al que hay que redirigirlo para pagar."""
-    base_url = st.secrets["MP_BASE_URL"].rstrip("/")
-    # IMPORTANTE: este archivo ahora es la página PRINCIPAL (app.py), que
-    # Streamlit sirve en la raíz del sitio. La lógica que re-loguea al
-    # jugador y verifica el pago al volver de Mercado Pago vive acá, así que
-    # el back_url apunta a la raíz (MP_BASE_URL) y NO a "/Boleta_digital".
-    pagina_boleta = base_url
-
-    # ── SIN PUENTE ESTÁTICO ────────────────────────────────────────────
-    # Antes volvíamos primero a un archivo bridge_pago.html (servido como
-    # estático por Streamlit) para "despertar" la app antes de navegar a
-    # la página real. Se descartó: el servido de archivos estáticos de
-    # Streamlit Community Cloud resultó poco confiable en este proyecto
-    # (con enableStaticServing=true correctamente configurado, los
-    # pedidos a /app/static/... igual caían en el catch-all genérico de
-    # la plataforma en vez de servir el archivo real — confirmado
-    # inspeccionando el HTML crudo devuelto). Un click real del navegador
-    # de Mercado Pago hacia el dominio de la app ya la despierta sola, sin
-    # necesitar ese paso intermedio. Volvemos entonces directo a
-    # la raíz del sitio (app.py) con los mismos parámetros (pago, jid) que antes
-    # le pasábamos al puente, para que el bloque de verificación de pago
-    # + re-login de más abajo siga funcionando exactamente igual.
-    preference_data = {
-        "items": [{
-            "title": f"Inscripción Prode - {nombre}",
-            "quantity": 1,
-            "unit_price": float(st.secrets["MP_MONTO"]),
-            "currency_id": "ARS",
-        }],
-        "external_reference": str(jugador_id),
-        "back_urls": {
-            "success": f"{pagina_boleta}?pago=ok&jid={jugador_id}",
-            "pending": f"{pagina_boleta}?pago=pendiente&jid={jugador_id}",
-            "failure": f"{pagina_boleta}?pago=fallo&jid={jugador_id}",
-        },
-        "auto_return": "approved",
-    }
-    result = _con_timeout(sdk.preference().create, preference_data)
-    pref = result["response"]
-    sb.table("jugadores").update({"mp_preference_id": pref["id"]}).eq("id", jugador_id).execute()
-    return pref["init_point"]
-
-
-def _estado_pago_guardado(jugador_id):
-    """Devuelve (pagado, mp_payment_id) tal como están HOY en la base, o None
-    si no se pudo leer (en ese caso nunca se habilita a nadie: ante la duda,
-    no se marca como pagado)."""
-    try:
-        data = _con_timeout(
-            lambda: sb.table("jugadores")
-            .select("pagado, mp_payment_id")
-            .eq("id", jugador_id)
-            .execute()
-            .data,
-            timeout=8,
-        )
-    except Exception:
-        return None
-    if not data:
-        return None
-    return bool(data[0].get("pagado")), data[0].get("mp_payment_id")
-
-
-def verificar_pago(jugador_id, payment_id: str) -> bool:
-    """Consulta el estado real del pago contra la API de Mercado Pago
-    (nunca confiar solo en los parámetros que vienen en la URL de retorno).
-
-    Un pago que ya se usó para habilitar al jugador en una instancia anterior
-    (queda guardado en `mp_payment_id`) NO vuelve a habilitarlo si el admin
-    después lo marcó como NO pagado: cada instancia requiere un pago nuevo."""
-    try:
-        resultado = _con_timeout(sdk.payment().get, payment_id)
-        pago = resultado["response"]
-    except Exception:
-        return False
-    if not (
-        pago.get("status") == "approved"
-        and str(pago.get("external_reference")) == str(jugador_id)
-    ):
-        return False
-
-    estado = _estado_pago_guardado(jugador_id)
-    if estado is None:
-        return False
-    ya_pagado, id_guardado = estado
-    if id_guardado is not None and str(id_guardado) == str(payment_id) and not ya_pagado:
-        return False  # pago viejo, ya consumido en una instancia anterior
-
-    try:
-        _con_timeout(
-            lambda: sb.table("jugadores").update({
-                "pagado": True,
-                "mp_payment_id": payment_id,
-            }).eq("id", jugador_id).execute(),
-            timeout=8,
-        )
-    except Exception:
-        pass  # el pago SÍ está confirmado en MP; si Supabase falla acá,
-        # igual devolvemos True — la auto-cura de más abajo lo va a
-        # volver a intentar marcar en el próximo ingreso.
-    return True
-
-
-def verificar_pago_por_referencia(jugador_id) -> bool:
-    """Verificación de RESPALDO que no depende de que el navegador haya
-    vuelto limpio desde Mercado Pago con los parámetros en la URL.
-
-    Le pregunta directo a la API de Mercado Pago "¿hay algún pago aprobado
-    con este external_reference (= id del jugador)?". Si lo encuentra, marca
-    `pagado = True`.
-
-    IMPORTANTE: solo cuenta un pago NUEVO. Se recorren los pagos del más
-    reciente al más viejo y, apenas aparece el pago que ya está guardado en
-    `mp_payment_id` (el que habilitó al jugador la vez anterior), se corta:
-    ese y todos los anteriores ya se usaron. Antes se aceptaba cualquier pago
-    aprobado de la historia, así que después de "Marcar TODOS como NO pagado"
-    (o de desmarcar a un jugador) bastaba que el jugador entrara para que un
-    pago viejo lo volviera a habilitar solo, sin haber pagado esta vez."""
-    estado = _estado_pago_guardado(jugador_id)
-    if estado is None:
-        return False
-    ya_pagado, id_guardado = estado
-
-    try:
-        resultado = _con_timeout(
-            sdk.payment().search,
-            {
-                "external_reference": str(jugador_id),
-                "sort": "date_created",
-                "criteria": "desc",
-            },
-        )
-        pagos = (resultado.get("response") or {}).get("results", [])
-    except Exception:
-        return False
-
-    # No dependemos de que la API respete el orden pedido: ordenamos acá.
-    pagos = sorted(pagos, key=lambda x: x.get("date_created") or "", reverse=True)
-
-    for pago in pagos:
-        if id_guardado is not None and str(pago.get("id")) == str(id_guardado):
-            return ya_pagado  # llegamos al pago ya usado: lo demás es más viejo
-        if (
-            pago.get("status") == "approved"
-            and str(pago.get("external_reference")) == str(jugador_id)
-        ):
-            try:
-                _con_timeout(
-                    lambda: sb.table("jugadores").update({
-                        "pagado": True,
-                        "mp_payment_id": pago.get("id"),
-                    }).eq("id", jugador_id).execute(),
-                    timeout=8,
-                )
-            except Exception:
-                pass
-            return True
+def verificar_pago(*args, **kwargs) -> bool:
+    """Sin pasarela de pago por ahora: nunca habilita a nadie automáticamente."""
     return False
 
 
-def _mostrar_detalle_pago(payment_id, jugador_id):
-    """Muestra (para el admin) los datos reales de un pago guardado en
-    `mp_payment_id`, consultados a Mercado Pago, para poder auditar si es
-    legítimo: estado, monto, fecha, mail de quien pagó y a qué jugador
-    corresponde."""
-    try:
-        pago = _con_timeout(sdk.payment().get, payment_id)["response"]
-    except Exception as e:
-        st.error(f"No se pudo consultar el pago en Mercado Pago: {e}")
-        return
-    if not pago or pago.get("message") or pago.get("status") is None:
-        st.warning(f"Mercado Pago no devolvió datos para ese pago: {pago}")
-        return
-    payer = pago.get("payer") or {}
-    coincide = str(pago.get("external_reference")) == str(jugador_id)
-    st.markdown(
-        f"- **Estado:** `{pago.get('status')}` ({pago.get('status_detail')})\n"
-        f"- **Monto:** {pago.get('transaction_amount')} {pago.get('currency_id')}\n"
-        f"- **Creado:** {pago.get('date_created')}\n"
-        f"- **Acreditado:** {pago.get('date_approved')}\n"
-        f"- **Mail de quien pagó:** {payer.get('email') or '—'}\n"
-        f"- **Descripción:** {pago.get('description') or '—'}\n"
-        f"- **Pertenece a este jugador:** {'✅ sí' if coincide else '❌ NO (external_reference distinto)'}"
-    )
+def verificar_pago_por_referencia(*args, **kwargs) -> bool:
+    """Sin pasarela de pago por ahora: nunca habilita a nadie automáticamente."""
+    return False
 
 
 @st.cache_data(show_spinner=False)
@@ -2455,7 +2264,7 @@ def _cerrar_sidebar_automaticamente():
 # navegador y Streamlit pierde el session_state (el login) al volver.
 # ══════════════════════════════════════════════════════════════════════════
 _params_mp = st.query_params
-if "jid" in _params_mp and _params_mp.get("pago") in ("ok", "pendiente", "fallo", "recuperar"):
+if False and "jid" in _params_mp and _params_mp.get("pago") in ("ok", "pendiente", "fallo", "recuperar"):  # (MP desactivado)
     # OJO: el id de `jugadores` en Supabase es un UUID (ej.
     # "90c5ba31-04e9-4dfe-8848-232ffdc563c0"), NO un entero. Antes acá se
     # forzaba `int(...)`, lo cual tira ValueError apenas MP vuelve con un
@@ -2985,157 +2794,11 @@ if st.session_state.jugador_id and not st.session_state.es_admin:
             st.stop()
 
     if not _pagado:
-        # ── Auto-cura silenciosa ────────────────────────────────────────
-        # Antes de mostrarle el cartel de "todavía no pagaste", chequeamos
-        # de respaldo contra la API de Mercado Pago por si el jugador ya
-        # pagó pero el redirect de vuelta nunca se completó bien (celular,
-        # navegador in-app, cierre manual de la pestaña de MP, etc.). Se
-        # hace UNA sola vez por sesión para no golpear la API de MP en
-        # cada rerun de Streamlit; el botón manual de abajo permite
-        # reintentar las veces que haga falta.
-        _autoverif_key = f"_autoverificado_pago_{st.session_state.jugador_id}"
-        if not st.session_state.get(_autoverif_key):
-            st.session_state[_autoverif_key] = True
-            if verificar_pago_por_referencia(st.session_state.jugador_id):
-                st.success("✅ ¡Pago acreditado! Ya podés participar — bienvenido de nuevo.")
-                st.balloons()
-                st.rerun()
-
         st.warning(
-            "⚠️ Todavía no registramos tu pago de inscripción. "
-            "Pagá para poder cargar tu boleta y participar."
+            "⚠️ Tu inscripción todavía no está confirmada. "
+            "El organizador te va a habilitar apenas registre tu pago. "
+            "Cuando estés habilitado vas a poder cargar tu boleta y participar."
         )
-        try:
-            _link_key = f"_link_pago_{st.session_state.jugador_id}"
-            if not st.session_state.get(_link_key):
-                st.session_state[_link_key] = crear_preferencia_pago(
-                    st.session_state.jugador_id, st.session_state.jugador_nombre
-                )
-            link_pago = st.session_state[_link_key]
-
-            # Guardamos el jid en localStorage ANTES de que el jugador se
-            # vaya a Mercado Pago. Es la red de seguridad para cuando el
-            # "volver al sitio" de MP (sobre todo desde su app en
-            # Android) llega sin los parámetros de la URL: al volver
-            # "en frío", el bloque de arriba lo detecta acá guardado y
-            # recupera la sesión igual, sin necesidad de loguearse a mano.
-            components.html(
-                f"""
-                <script>
-                try {{
-                    localStorage.setItem('prode_pago_pendiente', JSON.stringify({{
-                        jid: "{st.session_state.jugador_id}",
-                        ts: Date.now()
-                    }}));
-                }} catch (e) {{}}
-                </script>
-                """,
-                height=0,
-            )
-
-            # IMPORTANTE: SIN target="_blank". El link tiene que navegar en
-            # la MISMA pestaña. Si se abre en una pestaña nueva, el
-            # redirect de vuelta de Mercado Pago (el back_url que relogueá
-            # y verifica el pago) pasa en esa pestaña nueva, no en la que
-            # el usuario está mirando — y en el celular (sobre todo en
-            # navegadores in-app de WhatsApp/Instagram, o cualquier popup)
-            # esa pestaña nueva frecuentemente no vuelve bien o el sistema
-            # operativo la cierra sola, dejando al usuario "colgado" en la
-            # pestaña vieja que nunca se enteró de que ya pagó. Navegando
-            # en la misma pestaña, el redirect de MP cae exactamente donde
-            # el usuario está, y todo el mecanismo de relogueo automático
-            # de más arriba funciona sin depender de que salte entre tabs.
-            st.markdown(
-                f"""
-                <a href="{link_pago}"
-                   style="
-                        display:flex; align-items:center; justify-content:center;
-                        gap:10px; width:100%; box-sizing:border-box;
-                        background-color:#00b1ea; color:#ffffff;
-                        text-decoration:none; font-weight:700; font-size:17px;
-                        padding:14px 18px; border-radius:8px; font-family:inherit;
-                        box-shadow:0 2px 6px rgba(0,0,0,0.15);">
-                    <img src="https://http2.mlstatic.com/frontend-assets/mp-web-navigation/ui-navigation/6.6.2/mercadopago/logo__large@2x.png"
-                         alt="Mercado Pago" style="height:22px; display:block;">
-                    <span>Ir a pagar a Mercado Pago</span>
-                </a>
-                """,
-                unsafe_allow_html=True,
-            )
-            st.caption(
-                "Vas a ir a Mercado Pago en esta misma pestaña. Cuando termines "
-                "de pagar, te trae de vuelta acá automáticamente, ya logueado."
-            )
-        except Exception as e:
-            st.error(f"No se pudo generar el link de pago: {e}")
-
-        # ── Botón manual de respaldo ─────────────────────────────────────
-        # Le da al jugador control inmediato: si ya pagó y no quiere
-        # esperar a un nuevo ingreso a la página (que dispararía el
-        # auto-chequeo de arriba), puede forzar la consulta a Mercado
-        # Pago ahora mismo, cuantas veces quiera.
-        #
-        # Lo estilizamos IGUAL que el botón "Ir a pagar" de arriba (mismo
-        # tamaño, tipografía y el logo de Mercado Pago), pero en verde
-        # clarito en vez de celeste, para que se distingan de un vistazo
-        # aunque tengan la misma forma. El logo es el mismo PNG de MP,
-        # recoloreado con un filtro CSS (no hace falta un asset aparte).
-        st.markdown("<div style='height:10px;'></div>", unsafe_allow_html=True)
-        st.markdown(
-            """
-            <style>
-            .st-key-btn_verificar_pago_manual button {
-                display: flex !important;
-                align-items: center !important;
-                justify-content: center !important;
-                gap: 10px !important;
-                width: 100% !important;
-                background-color: #3ecf7e !important;
-                border: none !important;
-                border-radius: 8px !important;
-                padding: 14px 18px !important;
-                box-shadow: 0 2px 6px rgba(0,0,0,0.15) !important;
-            }
-            .st-key-btn_verificar_pago_manual button:hover {
-                background-color: #34b96e !important;
-            }
-            .st-key-btn_verificar_pago_manual button p {
-                color: #ffffff !important;
-                font-weight: 700 !important;
-                font-size: 17px !important;
-                margin: 0 !important;
-            }
-            .st-key-btn_verificar_pago_manual button::before {
-                content: "";
-                display: inline-block;
-                width: 90px;
-                height: 22px;
-                background-image: url('https://http2.mlstatic.com/frontend-assets/mp-web-navigation/ui-navigation/6.6.2/mercadopago/logo__large@2x.png');
-                background-size: contain;
-                background-repeat: no-repeat;
-                background-position: center;
-                filter: brightness(0) invert(1) sepia(1) saturate(6) hue-rotate(75deg) brightness(1.05);
-            }
-            </style>
-            """,
-            unsafe_allow_html=True,
-        )
-        if st.button(
-            "Ya pagué, verificar ahora",
-            use_container_width=True,
-            key="btn_verificar_pago_manual",
-        ):
-            with st.spinner("Consultando el pago con Mercado Pago..."):
-                if verificar_pago_por_referencia(st.session_state.jugador_id):
-                    st.success("✅ ¡Pago confirmado! Ya podés participar.")
-                    st.balloons()
-                    st.rerun()
-                else:
-                    st.error(
-                        "Todavía no encontramos un pago aprobado a tu nombre. "
-                        "Si acabás de pagar, puede tardar unos segundos en "
-                        "acreditarse — esperá un momento y volvé a tocar el botón."
-                    )
         st.stop()
 
 
@@ -4614,7 +4277,7 @@ def _tab_jugadores_fragment():
         try:
             jugadores_resp = (
                 sb.table("jugadores")
-                .select("id, nombre, username, password_plano, pagado, activo, alias_cbu, mp_payment_id, foto_base64")
+                .select("id, nombre, username, password_plano, pagado, activo, alias_cbu, foto_base64")
                 .order("nombre")
                 .execute()
             )
@@ -4627,7 +4290,7 @@ def _tab_jugadores_fragment():
             try:
                 jugadores_resp = (
                     sb.table("jugadores")
-                    .select("id, nombre, username, password_plano, pagado, activo, alias_cbu, mp_payment_id")
+                    .select("id, nombre, username, password_plano, pagado, activo, alias_cbu")
                     .order("nombre")
                     .execute()
                 )
@@ -4777,16 +4440,6 @@ def _tab_jugadores_fragment():
                     st.markdown("<hr style='opacity:0.08;margin:10px 0;'>", unsafe_allow_html=True)
 
                     # ── Estado de pago (marcar manual, ej. pagó en efectivo) ──
-                    if j.get("mp_payment_id"):
-                        st.caption(
-                            f"ID de pago en MP: `{j['mp_payment_id']}`"
-                            + ("" if _pago_ok else " — pago anterior, ya usado: no vuelve a habilitar al jugador")
-                        )
-                        if st.button(
-                            "🔍 Ver detalle de este pago en Mercado Pago",
-                            key=f"detalle_pago_{j['id']}",
-                        ):
-                            _mostrar_detalle_pago(j["mp_payment_id"], j["id"])
                     if _pago_ok:
                         st.success("💰 Inscripción pagada")
                         if st.button("↩️ Marcar como NO pagada", key=f"despagar_{j['id']}"):
@@ -4795,37 +4448,6 @@ def _tab_jugadores_fragment():
                             st.rerun(scope="fragment")
                     else:
                         st.error("💰 Inscripción NO pagada")
-
-                        # Chequeo real contra Mercado Pago: para el caso de un
-                        # jugador que dice haber pagado pero el redirect nunca
-                        # lo confirmó (WhatsApp/Instagram/Safari/app del banco
-                        # que no vuelven bien al sitio). Este botón busca en la
-                        # API de MP cualquier pago aprobado con
-                        # external_reference = id de este jugador, sin importar
-                        # qué haya pasado con la vuelta del navegador.
-                        if st.button(
-                            "🔄 Verificar pago en Mercado Pago",
-                            key=f"verificar_mp_{j['id']}",
-                            help="Le pregunta directo a Mercado Pago si hay un "
-                                 "pago aprobado a nombre de este jugador, sin "
-                                 "depender de que el redirect haya funcionado.",
-                        ):
-                            with st.spinner("Consultando con Mercado Pago..."):
-                                if verificar_pago_por_referencia(j["id"]):
-                                    st.success(
-                                        f"✅ Encontramos un pago aprobado a nombre de "
-                                        f"{j['nombre']}. Se marcó como pagada."
-                                    )
-                                    st.session_state[_exp_jugador_key] = True
-                                    st.rerun(scope="fragment")
-                                else:
-                                    st.warning(
-                                        "No encontramos ningún pago aprobado con este "
-                                        "jugador como referencia en Mercado Pago. Si "
-                                        "estás seguro/a de que pagó (ej. por otro "
-                                        "medio, transferencia directa, efectivo), "
-                                        "usá el botón de abajo para marcarlo a mano."
-                                    )
 
                         if st.button("✅ Marcar como pagada (manual)", key=f"pagar_{j['id']}"):
                             sb.table("jugadores").update({"pagado": True}).eq("id", j["id"]).execute()
@@ -5032,7 +4654,7 @@ with tab_meses:
         except Exception as e:
             st.error(
                 f"No se pudo leer la tabla `fecha_mes_map`: {e}\n\n"
-                "¿Corriste el SQL que la crea? Revisá `supabase_mercadopago.sql`."
+                "¿Corriste el SQL que la crea? Revisá `supabase_prode.sql`."
             )
             _map_actual = []
 
