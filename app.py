@@ -1318,8 +1318,6 @@ def _l1_izquierda_html():
     return (
         '<div class="l1-left">'
         f'<img class="l1-logo" src="{logo}" alt="Ligue 1 McDonald’s">'
-        '<a class="l1-nav l1-act" href="#calendar"><i class="l1-mark"></i>CALENDAR</a>'
-        '<a class="l1-nav" href="#facture">FACTURE NUMÉRIQUE</a>'
         "</div>"
     )
 
@@ -1376,6 +1374,20 @@ def _l1_hora_12(h):
     return f"{h12} {ampm}" if h.minute == 0 else f"{h12}:{h.minute:02d} {ampm}"
 
 
+def _l1_fecha_vigente(por_fecha):
+    """Número de la FECHA (jornada) que hay que mostrar: la primera cuyo último
+    partido es de hoy o de un día futuro (o sea, la que se está jugando o la
+    próxima). Se decide solo por las fechas del calendario, no por si ya hay
+    goles cargados. Si todas ya pasaron, la última."""
+    hoy = datetime.now(TZ_ARG).date()
+    candidatas = []
+    for f, ps in por_fecha.items():
+        dias = [d for d in (_parsear_fecha(p.get("fecha_partido")) for p in ps) if d]
+        if dias and max(dias) >= hoy:
+            candidatas.append(f)
+    return min(candidatas) if candidatas else max(por_fecha)
+
+
 @st.cache_data(ttl=30, show_spinner=False)
 def _l1_partidos_tira():
     """Partidos de la FECHA VIGENTE leídos de la tabla `partidos` de Supabase,
@@ -1403,14 +1415,7 @@ def _l1_partidos_tira():
     def _pendiente(p):
         return p.get("goles_local") is None or p.get("goles_visitante") is None
 
-    hoy = datetime.now(TZ_ARG).date()
-
-    def _distancia(ps):
-        ds = [abs((d - hoy).days) for d in (_parsear_fecha(p.get("fecha_partido")) for p in ps) if d]
-        return min(ds) if ds else 10**6
-
-    pendientes = [f for f, ps in por_fecha.items() if any(_pendiente(p) for p in ps)]
-    vigente = min(pendientes, key=lambda f: (_distancia(por_fecha[f]), f)) if pendientes else max(por_fecha)
+    vigente = _l1_fecha_vigente(por_fecha)
 
     partidos = sorted(
         por_fecha[vigente],
@@ -1515,6 +1520,28 @@ st.markdown(
         transform: skewX(-18deg); margin-right: 10px;
     }
 
+    /* CALENDAR / FACTURE NUMÉRIQUE: botones con look de texto */
+    .st-key-l1_left { display: flex !important; flex-direction: row !important; flex-wrap: nowrap !important;
+        align-items: center; gap: 0 !important; }
+    .st-key-l1_left > div { width: auto !important; min-width: 0; flex: 0 0 auto; }
+    [class*="st-key-l1_nav"] { width: auto !important; flex: 0 0 auto !important; }
+    .st-key-l1_nav_cal { margin-left: 31px; }
+    .st-key-l1_nav_fact { margin-left: 36px; }
+    [class*="st-key-l1_nav"] button, [class*="st-key-l1_nav"] button:hover,
+    [class*="st-key-l1_nav"] button:focus, [class*="st-key-l1_nav"] button:active {
+        background: transparent !important; border: 0 !important; box-shadow: none !important;
+        padding: 0 !important; min-height: 0 !important; width: auto !important; color: #fff !important;
+    }
+    [class*="st-key-l1_nav"] button p {
+        font: 700 22.7px/1 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif !important;
+        color: #fff !important; white-space: nowrap; display: inline-flex; align-items: center;
+    }
+    [class*="st-key-l1_nav"] button:hover p { color: #FF80E1 !important; }
+    .st-key-l1_nav_cal button p::before {
+        content: ""; display: inline-block; width: 6px; height: 8px; background: #FF80E1;
+        transform: skewX(-18deg); margin-right: 10px;
+    }
+
     /* Botones LOGIN / PASS: paralelogramo relleno + gemelo con borde */
     [class*="st-key-l1_b1"], [class*="st-key-l1_b2"] { width: 137px !important; flex: 0 0 137px !important; }
     [class*="st-key-l1_b1"] { margin-right: 25px; }
@@ -1565,7 +1592,7 @@ st.markdown(
     }
 
     @media (max-width: 760px) {
-        .l1-nav { display: none; }
+        .l1-nav, [class*="st-key-l1_nav"] { display: none; }
         .st-key-l1_header { padding: 0 14px 0 14px; }
         [class*="st-key-l1_b1"], [class*="st-key-l1_b2"] { width: 72px !important; flex: 0 0 72px !important; }
         [class*="st-key-l1_b1"] { margin-right: 10px; }
@@ -2545,9 +2572,77 @@ def _l1_dialogo_admin():
         _cerrar_sesion()
 
 
+@st.cache_data(ttl=60, show_spinner=False)
+def _l1_calendario_filas():
+    try:
+        return sb.table("partidos").select("*").execute().data or []
+    except Exception:
+        return []
+
+
+@st.dialog("Calendario · Ligue 1 2026/27", width="large")
+def _l1_dialogo_calendario():
+    filas = _l1_calendario_filas()
+    por_fecha = {}
+    for p in filas:
+        try:
+            por_fecha.setdefault(int(p["fecha_numero"]), []).append(p)
+        except (KeyError, TypeError, ValueError):
+            continue
+    if not por_fecha:
+        st.info("Todavía no hay partidos cargados en la tabla `partidos`.")
+        return
+    fechas = sorted(por_fecha)
+    vigente = _l1_fecha_vigente(por_fecha)
+    fecha = st.selectbox(
+        "Jornada", fechas, index=fechas.index(vigente),
+        format_func=lambda f: f"Jornada {f}", key="cal_jornada",
+    )
+    partidos = sorted(
+        por_fecha[fecha],
+        key=lambda p: (
+            _parsear_fecha(p.get("fecha_partido")) or datetime.max.date(),
+            _parsear_hora(p.get("hora")) or datetime.max.time(),
+            str(p.get("equipo_local")),
+        ),
+    )
+    ultimo_dia = None
+    for p in partidos:
+        d = _parsear_fecha(p.get("fecha_partido"))
+        if d != ultimo_dia:
+            ultimo_dia = d
+            if d:
+                st.markdown(f"**{_L1_DIAS[d.weekday()]} {d.day} {_L1_MESES[d.month - 1]}**")
+        h = _parsear_hora(p.get("hora"))
+        if p.get("goles_local") is not None and p.get("goles_visitante") is not None:
+            centro = f"{p['goles_local']} - {p['goles_visitante']}"
+        else:
+            centro = _l1_hora_12(h) if h else "TBC"
+        estadio = f" · {p['estadio']}" if p.get("estadio") else ""
+        st.markdown(f"{p['equipo_local']} **{centro}** {p['equipo_visitante']}{estadio}")
+
+
+def _l1_ir_a_boleta():
+    """Lleva la pantalla hasta el título BOLETA DIGITAL."""
+    components.html(
+        """
+        <script>
+        const doc = window.parent.document;
+        const el = doc.getElementById('facture');
+        if (el) { el.scrollIntoView({behavior: 'smooth', block: 'start'}); }
+        </script>
+        """,
+        height=0,
+    )
+
+
 with _l1_slot:
     with st.container(key="l1_header"):
-        st.markdown(_l1_izquierda_html(), unsafe_allow_html=True)
+        with st.container(key="l1_left"):
+            st.markdown(_l1_izquierda_html(), unsafe_allow_html=True)
+            if st.button("CALENDAR", key="l1_nav_cal"):
+                _l1_dialogo_calendario()
+            _ir_boleta = st.button("FACTURE NUMÉRIQUE", key="l1_nav_fact")
 
         if st.session_state.es_admin:
             if st.button("SALIR", key="l1_b1_salir"):
@@ -2565,6 +2660,12 @@ with _l1_slot:
                 _l1_dialogo_login()
             if st.button("PASS", key="l1_b2_pass"):
                 _l1_dialogo_pass()
+
+    if _ir_boleta:
+        if sesion_activa:
+            _l1_ir_a_boleta()
+        else:
+            _l1_dialogo_login()
 
     st.markdown(_l1_tira_html(), unsafe_allow_html=True)
 
