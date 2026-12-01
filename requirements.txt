@@ -1,0 +1,5 @@
+streamlit>=1.40
+supabase>=2.9
+Pillow
+requests
+tzdata
