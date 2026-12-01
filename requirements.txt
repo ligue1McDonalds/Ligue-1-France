@@ -1,6 +1,0 @@
-streamlit>=1.40
-supabase>=2.9
-mercadopago>=2.2
-Pillow
-requests
-tzdata
