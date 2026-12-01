@@ -1,6 +1,7 @@
 """
 database.py — Conexión a Supabase para app.py.
-
+url = st.secrets.get("SUPABASE_URL", os.environ.get("SUPABASE_URL", ""))
+st.write(repr(url))  # repr muestra espacios/saltos de línea ocultos
 app.py hace:  from database import conectar
               sb = conectar()
 
