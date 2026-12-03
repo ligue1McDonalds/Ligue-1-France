@@ -2432,13 +2432,17 @@ def _l1_tira_html():
 
     tarjetas = []
     for dia, partidos in dias:
-        for i, (local, visitante, texto, extra) in enumerate(partidos):
-            etiqueta = f'<span class="l1-dia">{_html.escape(dia)}</span>' if i == 0 else ""
-            tarjetas.append(
-                f'<div class="l1-m">{etiqueta}{_esc(local)}'
+        celdas = []
+        for local, visitante, texto, extra in partidos:
+            celdas.append(
+                f'<div class="l1-m">{_esc(local)}'
                 f'<span class="l1-hora">{_html.escape(str(texto))}</span>{_esc(visitante)}'
                 f'{_card(local, visitante, extra)}</div>'
             )
+        tarjetas.append(
+            f'<div class="l1-day"><span class="l1-dia">{_html.escape(dia)}</span>'
+            f'<div class="l1-row">{"".join(celdas)}</div></div>'
+        )
     grupo = "".join(tarjetas)
     return (
         '<div class="l1-tira" id="calendar"><div class="l1-track">'
@@ -2471,6 +2475,12 @@ st.markdown(
         padding: 4px 6px 14px 6px; box-sizing: border-box; gap: 0 !important;
         margin-bottom: 14px;
     }
+
+    /* La franja de arriba (barra + tira + card grande del partido) SIEMPRE por
+       encima de todo lo que figure abajo (perfil, boleta, tablas, etc.). */
+    .st-key-l1_top { position: relative !important; z-index: 9999 !important; overflow: visible !important; }
+    [data-testid="stElementContainer"]:has(> .st-key-l1_top),
+    [data-testid="stLayoutWrapper"]:has(> .st-key-l1_top) { position: relative; z-index: 9999; }
 
     /* Barra */
     .st-key-l1_header {
@@ -2577,7 +2587,7 @@ st.markdown(
     [class*="st-key-l1_b2"] [data-testid="stMarkdownContainer"] { width: auto; }
 
     /* Tira de partidos: corre sola de un lado a otro y se frena al pasar el mouse */
-    .l1-tira { margin: 0; padding-top: 26px; overflow: visible; position: relative; }
+    .l1-tira { margin: 0; padding-top: 0; overflow: visible; position: relative; }
     .l1-track { display: flex; width: max-content; animation: l1-correr 60s linear infinite; }
     .l1-tira:hover .l1-track { animation-play-state: paused; }
     @keyframes l1-correr { from { transform: translateX(0); } to { transform: translateX(-50%); } }
@@ -2589,8 +2599,13 @@ st.markdown(
         transition: background .2s; cursor: pointer;
     }
     .l1-m:hover { background: #2E2E2B; z-index: 70; box-shadow: inset 0 -3px 0 #FF80E1; }
+    /* Cada día = bloque propio (etiqueta + sus partidos). La etiqueta está en el
+       flujo normal, así nunca pisa a la del día siguiente ni tapa partidos. */
+    .l1-day { display: flex; flex-direction: column; flex: 1 0 auto; min-width: 0; }
+    .l1-row { display: flex; gap: 4px; flex: 1 1 auto; }
     .l1-dia {
-        position: absolute; left: 0; top: -22px; white-space: nowrap; color: #A9A7A2;
+        display: block; height: 26px; padding: 3px 12px 0 0; box-sizing: border-box;
+        white-space: nowrap; color: #A9A7A2;
         font: 700 16px/1 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif;
     }
     /* Card grande al pasar el mouse */
@@ -2621,6 +2636,25 @@ st.markdown(
     .l1-hora {
         font: 700 22.7px/1 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif;
         color: #F7F7F6; letter-spacing: -1.4px; word-spacing: 1px; white-space: nowrap;
+    }
+
+    /* CELULAR / TÁCTIL: la tira se desliza con el dedo (sin animación, así no se
+       mueve el partido que querés tocar) y la card grande se muestra FIJA,
+       centrada y siempre dentro de la pantalla, por encima de todo. */
+    @media (max-width: 760px), (hover: none) {
+        .l1-tira { overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch;
+            scrollbar-width: none; overscroll-behavior-x: contain; }
+        .l1-tira::-webkit-scrollbar { display: none; }
+        .l1-track { animation: none !important; transform: none !important; }
+        .l1-grp[aria-hidden="true"] { display: none; }
+        .l1-grp { min-width: 0; padding-right: 8px; }
+        .l1-day { flex: 0 0 auto; }
+        .l1-m { flex: 0 0 150px; padding: 0 6px; }
+        .l1-card {
+            position: fixed; left: 50%; top: 92px; width: min(340px, calc(100vw - 24px));
+            transform: translateX(-50%) translateY(-6px) scale(.92); z-index: 10000;
+        }
+        .l1-m:hover .l1-card { transform: translateX(-50%) translateY(0) scale(1); }
     }
 
     @media (max-width: 760px) {
@@ -4024,6 +4058,153 @@ if not sesion_activa:
     )
     st.stop()
 
+
+# ══════════════════════════════════════════════════════════════════════════
+# DISEÑO LIGUE 1 PARA EL JUGADOR — perfil, hero, fechas, cards de partido y
+# carga de pronósticos con el mismo lenguaje visual que el CALENDAR (#1B1B1A,
+# rosa #FF80E1, Sofia Sans Extra Condensed). Solo se inyecta con un jugador
+# logueado: el admin sigue viendo su panel como siempre.
+# ══════════════════════════════════════════════════════════════════════════
+_CSS_JUGADOR_L1 = """
+<style>
+:root { --l1p: #FF80E1; --l1f: 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif; }
+
+/* ── Tarjeta de perfil ── */
+.pc-card { background: radial-gradient(circle at 0% 0%, rgba(255,128,225,.34), transparent 58%), #1B1B1A;
+    border: 1px solid rgba(255,255,255,.08); border-radius: 16px; backdrop-filter: none; -webkit-backdrop-filter: none;
+    box-shadow: 0 12px 34px rgba(0,0,0,.5); font-family: var(--l1f); color: #fff; }
+.pc-card::before { display: none; }
+.pc-avatar { font: 800 2.5rem/1 var(--l1f); color: #0E0E0E; background-color: #FF80E1;
+    background-image: linear-gradient(135deg, #FF9BE9 0%, #E86CCB 100%); background-size: cover; background-position: center;
+    border: 2px solid rgba(255,128,225,.75); box-shadow: 0 0 0 4px rgba(255,128,225,.14), 0 0 26px rgba(255,128,225,.38); }
+.pc-saludo { font: 700 15px/1 var(--l1f); letter-spacing: .6px; color: #A9A7A2; }
+.pc-nombre { font: 800 40px/1 var(--l1f); letter-spacing: .3px; color: #fff; }
+.pc-user { font: 700 19px/1.1 var(--l1f); color: #FF80E1; }
+.pc-tag { font: 700 14px/1 var(--l1f); letter-spacing: .2px; padding: 6px 12px; background: rgba(255,255,255,.08);
+    color: #E8E6E1; border: 1px solid rgba(255,255,255,.14); }
+.pc-tag.pc-ok { background: rgba(74,222,128,.14); color: #5BE38F; border-color: rgba(74,222,128,.32); }
+.pc-tag.pc-warn { background: rgba(255,128,225,.14); color: #FF80E1; border-color: rgba(255,128,225,.4); }
+.pc-tag.pc-bad { background: rgba(239,68,68,.14); color: #FF7A7A; border-color: rgba(239,68,68,.3); }
+.pc-rank { background: rgba(255,128,225,.10); border: 1px solid rgba(255,128,225,.5); border-radius: 14px; }
+.pc-rank-pos { font: 800 46px/1 var(--l1f); color: #FF80E1; }
+.pc-rank-sub { font: 700 15px/1.1 var(--l1f); color: #A9A7A2; }
+.pc-rank.pc-r1 { background: rgba(255,128,225,.2); border-color: #FF80E1; box-shadow: 0 0 24px rgba(255,128,225,.35); }
+.pc-rank.pc-r2 { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.35); }
+.pc-rank.pc-r2 .pc-rank-pos { color: #fff; }
+.pc-rank.pc-r3 { background: rgba(255,170,110,.10); border-color: rgba(255,170,110,.45); }
+.pc-rank.pc-r3 .pc-rank-pos { color: #FFB27A; }
+.pc-rank.pc-rank-off { background: rgba(255,255,255,.05); border-color: rgba(255,255,255,.14); }
+.pc-stat { background: #262625; border: 1px solid rgba(255,255,255,.08); border-radius: 12px; }
+.pc-stat-val { font: 800 36px/1 var(--l1f); color: #fff; }
+.pc-stat-lab { font: 700 14px/1.1 var(--l1f); color: #A9A7A2; }
+.pc-stat.pc-gold { background: rgba(255,128,225,.10); border-color: rgba(255,128,225,.45); }
+.pc-stat.pc-gold .pc-stat-val { color: #FF80E1; }
+.pc-sec { font: 700 15px/1 var(--l1f); color: #A9A7A2; letter-spacing: .4px; }
+.pc-mes { background: linear-gradient(90deg, rgba(255,128,225,.22), rgba(255,128,225,.03)); border: 1px solid rgba(255,128,225,.35); border-radius: 12px; }
+.pc-mes-nombre { font: 800 22px/1 var(--l1f); letter-spacing: .4px; color: #FF80E1; }
+.pc-mes-nota { font: 700 15px/1 var(--l1f); color: #A9A7A2; }
+.pc-zona { --zc: #FF80E1 !important; background: #262625; border: 1px solid rgba(255,255,255,.08); border-left: 3px solid #FF80E1; border-radius: 12px; }
+.pc-zona-nombre { font: 800 22px/1 var(--l1f); color: #FF80E1; letter-spacing: .4px; }
+.pc-zona-res { font: 700 15px/1 var(--l1f); color: #A9A7A2; }
+.pc-zona-res b { color: #fff; }
+.pc-bar > span { background: #FF80E1; }
+.pc-fchip { font: 700 14px/1 var(--l1f); background: rgba(255,128,225,.12); color: #FF80E1; border-color: rgba(255,128,225,.3); }
+.pc-fchip.pc-f-full { background: rgba(74,222,128,.14); color: #5BE38F; border-color: rgba(74,222,128,.3); }
+.pc-fchip.pc-f-zero { background: rgba(239,68,68,.14); color: #FF7A7A; border-color: rgba(239,68,68,.28); }
+.pc-vacio { font: 700 15px/1 var(--l1f); color: #8A8A88; }
+[class*="st-key-fotoup_"] button { background-color: #FF80E1 !important; border: 3px solid #1B1B1A !important;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230E0E0E' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'><path d='M12 16V4M7 9l5-5 5 5M4 20h16'/></svg>") !important; }
+[class*="st-key-fotoup_"] button:hover { background-color: #FFA3EB !important; }
+[class*="st-key-fotodel_"] button { background: #1B1B1A !important; border: 1px solid rgba(255,128,225,.55) !important; }
+[class*="st-key-fotodel_"] button p { color: #FF80E1 !important; }
+
+/* ── Acordeones (Alias/CBU y cada Fecha) ── */
+[data-testid="stExpander"] { background: #1B1B1A !important; border: 1px solid rgba(255,255,255,.08) !important;
+    border-radius: 16px !important; overflow: hidden; margin: 0 0 14px 0; }
+[data-testid="stExpander"] details { border: 0 !important; background: transparent !important; }
+[data-testid="stExpander"] summary { background: #262625; padding: 13px 16px; transition: background .2s; }
+[data-testid="stExpander"] summary:hover { background: #2E2E2B; }
+[data-testid="stExpander"] summary p, [data-testid="stExpander"] summary span {
+    font: 800 21px/1.1 var(--l1f) !important; letter-spacing: .4px; color: #fff !important; }
+[data-testid="stExpander"] summary svg { color: #FF80E1 !important; }
+[data-testid="stExpanderDetails"] { padding: 14px 14px 4px; }
+[data-testid="stExpander"] [data-testid="stCaptionContainer"] { font-family: var(--l1f); font-size: 16px; font-weight: 700; color: #A9A7A2; }
+[data-testid="stForm"] { border: 1px solid rgba(255,255,255,.08); border-radius: 14px; background: #21211F; }
+
+/* ── Cada partido = una card (igual que las del CALENDAR) ── */
+[class*="st-key-mcard_"] { background: #1B1B1A; border: 1px solid rgba(255,255,255,.08); border-radius: 16px;
+    overflow: hidden; margin: 0 0 16px 0; padding: 0; gap: 10px !important; color: #fff;
+    font-family: var(--l1f); transition: border-color .25s, box-shadow .25s; }
+[class*="st-key-mcard_"]:hover { border-color: rgba(255,128,225,.65);
+    box-shadow: 0 16px 36px rgba(0,0,0,.55), 0 0 24px rgba(255,128,225,.22); }
+[class*="st-key-mcard_"] > * { min-width: 0; }
+[class*="st-key-mcard_"] > *:not(:first-child) { margin-left: 14px; margin-right: 14px; }
+[class*="st-key-mcard_"] > *:last-child { margin-bottom: 14px; }
+[class*="st-key-mcard_"] .pm { margin: 0; }
+[class*="st-key-mcard_"] .cal-top { font-size: 15px; }
+[class*="st-key-mcard_"] .cal-eq { font-family: var(--l1f); }
+[class*="st-key-mcard_"] .cal-eq b { overflow-wrap: anywhere; }
+[class*="st-key-mcard_"] .cal-eq.perd b { opacity: .55; }
+[class*="st-key-mcard_"] .cal-eq .forma-dots { margin-top: 2px; }
+[class*="st-key-mcard_"] .cal-eq .l1-crest { transition: transform .3s, filter .3s; }
+[class*="st-key-mcard_"]:hover .cal-eq .l1-crest { transform: scale(1.12);
+    filter: drop-shadow(0 0 16px rgba(255,128,225,.7)) drop-shadow(0 6px 10px rgba(0,0,0,.55)); }
+[class*="st-key-mcard_"] .cal-pie { border-top: 1px solid rgba(255,255,255,.08); border-bottom: 1px solid rgba(255,255,255,.08); }
+
+/* Local / Empate / Visitante */
+[data-testid="stHorizontalBlock"]:has([class*="st-key-pick_"]) { flex-wrap: nowrap !important; gap: 8px !important; }
+[data-testid="stHorizontalBlock"]:has([class*="st-key-pick_"]) > [data-testid="stColumn"] { min-width: 0 !important; flex: 1 1 0 !important; width: auto !important; }
+[class*="st-key-pick_"] button { min-height: 54px; width: 100%; border-radius: 10px; padding: 6px 8px;
+    background: #262625; border: 1px solid rgba(255,255,255,.12); box-shadow: none; color: #C9C7C2;
+    transition: border-color .2s, background .2s, color .2s, box-shadow .2s; }
+[class*="st-key-pick_"] button p { font: 700 17px/1.05 var(--l1f) !important; text-transform: uppercase; letter-spacing: .3px;
+    margin: 0; white-space: normal; word-break: break-word; color: inherit !important; text-align: center; }
+[class*="st-key-pick_"] button:hover { background: #2E2E2B; border-color: #FF80E1; color: #FF80E1; transform: none; }
+[class*="st-key-pick_"] button[kind="primary"], [class*="st-key-pick_"] button[data-testid="stBaseButton-primary"] {
+    background: #FF80E1 !important; border-color: #FF80E1 !important; color: #0E0E0E !important;
+    box-shadow: 0 0 22px rgba(255,128,225,.5); transform: none; animation: none; text-shadow: none; }
+[class*="st-key-pick_"] button[kind="primary"] p, [class*="st-key-pick_"] button[data-testid="stBaseButton-primary"] p { color: #0E0E0E !important; font-weight: 800 !important; }
+
+/* Marcador exacto */
+[class*="st-key-mcard_"] [data-testid="stWidgetLabel"] p, [class*="st-key-mcard_"] [data-testid="stCaptionContainer"] {
+    font: 700 15px/1.1 var(--l1f) !important; color: #A9A7A2 !important; letter-spacing: .3px; }
+[class*="st-key-mcard_"] [data-baseweb="input"], [class*="st-key-mcard_"] [data-baseweb="base-input"] {
+    background: #262625 !important; border-radius: 10px !important; border-color: rgba(255,255,255,.12) !important; }
+[class*="st-key-mcard_"] [data-baseweb="input"]:focus-within { border-color: #FF80E1 !important; box-shadow: 0 0 0 1px #FF80E1; }
+[class*="st-key-mcard_"] input { font: 800 24px/1 var(--l1f) !important; color: #fff !important; text-align: center; }
+[class*="st-key-mcard_"] [data-testid="stNumberInputStepUp"], [class*="st-key-mcard_"] [data-testid="stNumberInputStepDown"] {
+    background: #2E2E2B !important; color: #FF80E1 !important; }
+[class*="st-key-activar_"] button, [class*="st-key-resetear_"] button { min-height: 46px; border-radius: 10px;
+    background: #262625; border: 1px solid rgba(255,255,255,.12); color: #E8E6E1; box-shadow: none; }
+[class*="st-key-activar_"] button p, [class*="st-key-resetear_"] button p { font: 800 20px/1 var(--l1f) !important; letter-spacing: .3px; margin: 0; color: inherit !important; }
+[class*="st-key-activar_"] button:hover, [class*="st-key-resetear_"] button:hover:not(:disabled) { border-color: #FF80E1; color: #FF80E1; background: #2E2E2B; }
+[class*="st-key-resetear_"] button:disabled { opacity: .4; }
+
+/* Badges y avisos */
+.badge-1, .badge-x, .badge-2, .badge-ok, .badge-pts, .badge-sin, .badge-admin {
+    display: inline-flex; align-items: center; gap: 4px; font: 700 15px/1 var(--l1f); letter-spacing: .3px;
+    padding: 6px 12px; border-radius: 999px; margin: 2px 4px 2px 0; }
+.badge-1 { background: rgba(255,128,225,.16); color: #FF80E1; border: 1px solid rgba(255,128,225,.4); }
+.badge-x { background: rgba(255,255,255,.09); color: #E8E6E1; border: 1px solid rgba(255,255,255,.18); }
+.badge-2 { background: rgba(77,155,255,.15); color: #6DB0FF; border: 1px solid rgba(77,155,255,.4); }
+.badge-ok { background: rgba(74,222,128,.14); color: #5BE38F; border: 1px solid rgba(74,222,128,.3); }
+.badge-pts { background: #FF80E1; color: #0E0E0E; font-weight: 800; margin-left: 0; }
+.badge-sin { background: rgba(255,255,255,.07); color: #C9C7C2; border: 1px solid rgba(255,255,255,.12); }
+.badge-admin { background: rgba(239,68,68,.14); color: #FF7A7A; border: 1px solid rgba(239,68,68,.3); }
+[data-testid="stCaptionContainer"] { font-family: var(--l1f); font-weight: 700; font-size: 15px; }
+
+/* Celular */
+@media (max-width: 640px) {
+    .pc-nombre { font-size: 32px; }
+    .pc-stat-val { font-size: 30px; }
+    [class*="st-key-pick_"] button p { font-size: 15px !important; }
+    [class*="st-key-mcard_"] .cal-body { padding: 16px 8px 12px; }
+    [class*="st-key-mcard_"] .cal-score { font-size: 36px; }
+    [class*="st-key-mcard_"] .cal-score.hora { font-size: 26px; }
+}
+</style>
+"""
+
 # ══════════════════════════════════════════════════════════════════════════
 # TARJETA DE PERFIL — nombre de usuario + Alias/CBU para poder cobrar el
 # premio si gana. Solo se muestra a jugadores (no al admin, que no cobra
@@ -4031,6 +4212,7 @@ if not sesion_activa:
 # pestaña "Jugadores" para transferirle el premio a quien gane.
 # ══════════════════════════════════════════════════════════════════════════
 if st.session_state.jugador_id and not st.session_state.es_admin:
+    st.markdown(_CSS_JUGADOR_L1, unsafe_allow_html=True)
     _foto_ok = True
     try:
         _perfil_db = (
@@ -4352,6 +4534,53 @@ def _puntos_forma_html(equipo, forma_equipos):
         for r in resultados
     )
     return f'<span class="forma-dots">{puntos}</span>'
+
+
+def _card_partido_jugador_html(p, forma_l, forma_v, cerrado):
+    """Cabecera de la card de cada partido en la boleta del jugador: el mismo
+    diseño que las cards del CALENDAR (chip de estado, escudos, hora/marcador,
+    estadio). Los controles para pronosticar van debajo, dentro de la misma card."""
+    e = _html.escape
+    local, visitante = p["equipo_local"], p["equipo_visitante"]
+    d = _parsear_fecha(p.get("fecha_partido"))
+    dia_corto = f"{_L1_DIAS[d.weekday()]} {d.day} {_L1_MESES[d.month - 1][:3]}" if d else "DATE TBC"
+    h = _parsear_hora(p.get("hora"))
+    hora_txt = _l1_hora_12(h) if h else "TBC"
+    gl, gv = p.get("goles_local"), p.get("goles_visitante")
+    jugado = gl is not None and gv is not None
+    if jugado:
+        chip = f'<span class="cal-chip">{_l1_ico("pito", 14)}FULL TIME</span>'
+        centro = f'<div class="cal-score">{e(str(gl))}<i>-</i>{e(str(gv))}</div>'
+        try:
+            gan = 1 if int(gl) > int(gv) else 2 if int(gv) > int(gl) else 0
+        except (TypeError, ValueError):
+            gan = 0
+    else:
+        if cerrado:
+            chip = f'<span class="cal-chip pend">{_l1_ico("reloj", 14)}CERRADO</span>'
+        else:
+            chip = f'<span class="cal-chip pend">{_l1_ico("reloj", 14)}KICK-OFF · ARG</span>'
+        centro = f'<div class="cal-score hora">{e(hora_txt)}</div>'
+        gan = 0
+    perd_l = " perd" if gan == 2 else ""
+    perd_v = " perd" if gan == 1 else ""
+    estadio = str(p.get("estadio") or "").strip() or _L1_ESTADIOS.get(_l1_slug(local) or "", "")
+    pie = f'{_l1_ico("estadio", 18)}{e(estadio) if estadio else "Estadio a confirmar"}'
+
+    def _corto(n):
+        return _L1_CORTO.get(_l1_slug(n) or "", str(n))
+
+    return (
+        '<div class="pm">'
+        f'<div class="cal-top">{chip}<span>{e(dia_corto)}</span></div>'
+        '<div class="cal-body">'
+        f'<div class="cal-eq{perd_l}">{_escudo_html(local, 64)}<b>{e(_corto(local))}</b>{forma_l}</div>'
+        f'{centro}'
+        f'<div class="cal-eq{perd_v}">{_escudo_html(visitante, 64)}<b>{e(_corto(visitante))}</b>{forma_v}</div>'
+        "</div>"
+        f'<div class="cal-pie">{pie}</div>'
+        "</div>"
+    )
 
 
 try:
@@ -4774,282 +5003,293 @@ def _mostrar_boleta_fragment(jugador_objetivo_id, jugador_objetivo_nombre, edita
                         st.markdown("<hr style='opacity:0.12;'>", unsafe_allow_html=True)
 
                     for p in partidos_fecha:
-                        local     = p["equipo_local"]
-                        visitante = p["equipo_visitante"]
-                        gl_real   = p.get("goles_local")
-                        gv_real   = p.get("goles_visitante")
-                        ya_jugado = gl_real is not None and gv_real is not None
+                        with st.container(key=f"mcard_{key_ns}_{p['id']}"):
+                            local     = p["equipo_local"]
+                            visitante = p["equipo_visitante"]
+                            gl_real   = p.get("goles_local")
+                            gv_real   = p.get("goles_visitante")
+                            ya_jugado = gl_real is not None and gv_real is not None
 
-                        # Calcular signo real del partido
-                        signo_real = None
-                        if ya_jugado:
-                            if gl_real > gv_real:   signo_real = "1"
-                            elif gl_real == gv_real: signo_real = "X"
-                            else:                    signo_real = "2"
-
-                        img_l = _escudo_html(local, 40)
-                        img_v = _escudo_html(visitante, 40)
-                        forma_l = _puntos_forma_html(local, forma_equipos_reciente)
-                        forma_v = _puntos_forma_html(visitante, forma_equipos_reciente)
-
-                        meta_parts = []
-                        if p.get("fecha_partido"): meta_parts.append(str(p["fecha_partido"]))
-                        if p.get("hora"):          meta_parts.append(str(p["hora"]))
-                        if p.get("estadio"):       meta_parts.append(str(p["estadio"]))
-                        meta_str = " · ".join(meta_parts) if meta_parts else "Fecha a confirmar"
-                        st.markdown(f'<div class="fila-meta">{meta_str}</div>', unsafe_allow_html=True)
-
-                        prev = pron.get(p["id"])
-                        signo_prev = prev["signo_pred"] if prev else None
-
-                        col_local, col_vs, col_visit = st.columns([4, 3, 4])
-                        with col_local:
-                            st.markdown(
-                                f'<div class="fila-equipo">{img_l}{forma_l}<span>{local}</span></div>',
-                                unsafe_allow_html=True,
-                            )
-                        with col_vs:
+                            # Calcular signo real del partido
+                            signo_real = None
                             if ya_jugado:
-                                st.markdown(
-                                    f'<div style="text-align:center;font-family:\'Bebas Neue\',sans-serif;'
-                                    f'font-size:1.6rem;color:#e8c96b;">{gl_real} - {gv_real}</div>',
-                                    unsafe_allow_html=True,
-                                )
+                                if gl_real > gv_real:   signo_real = "1"
+                                elif gl_real == gv_real: signo_real = "X"
+                                else:                    signo_real = "2"
+
+                            img_l = _escudo_html(local, 40)
+                            img_v = _escudo_html(visitante, 40)
+                            forma_l = _puntos_forma_html(local, forma_equipos_reciente)
+                            forma_v = _puntos_forma_html(visitante, forma_equipos_reciente)
+
+                            meta_parts = []
+                            if p.get("fecha_partido"): meta_parts.append(str(p["fecha_partido"]))
+                            if p.get("hora"):          meta_parts.append(str(p["hora"]))
+                            if p.get("estadio"):       meta_parts.append(str(p["estadio"]))
+                            meta_str = " · ".join(meta_parts) if meta_parts else "Fecha a confirmar"
+                            if st.session_state.es_admin:
+                                st.markdown(f'<div class="fila-meta">{meta_str}</div>', unsafe_allow_html=True)
                             else:
                                 st.markdown(
-                                    '<div style="text-align:center;font-family:\'Bebas Neue\',sans-serif;'
-                                    'font-size:1.2rem;color:#475569;">VS</div>',
+                                    _card_partido_jugador_html(
+                                        p, forma_l, forma_v, (not ya_jugado) and _pronostico_cerrado(p)
+                                    ),
                                     unsafe_allow_html=True,
                                 )
-                        with col_visit:
-                            st.markdown(
-                                f'<div class="fila-equipo derecha"><span>{visitante}</span>{forma_v}{img_v}</div>',
-                                unsafe_allow_html=True,
-                            )
 
-                        # ── Predicción de marcador exacto ────────────────────
-                        gl_pred_prev = prev.get("goles_local_pred") if prev else None
-                        gv_pred_prev = prev.get("goles_visitante_pred") if prev else None
+                            prev = pron.get(p["id"])
+                            signo_prev = prev["signo_pred"] if prev else None
 
-                        cerrado_por_horario = (not ya_jugado) and _pronostico_cerrado(p)
-
-                        if editable and not ya_jugado and not cerrado_por_horario:
-                            _gl_key = f"gl_{key_ns}_{jugador_objetivo_id}_{p['id']}"
-                            _gv_key = f"gv_{key_ns}_{jugador_objetivo_id}_{p['id']}"
-                            _elegido_key = f"elegido_{key_ns}_{jugador_objetivo_id}_{p['id']}"
-                            _goles_key = f"mostrargoles_{key_ns}_{jugador_objetivo_id}_{p['id']}"
-
-                            # _elegido_key: si ya se marcó una caja (Local /
-                            # Empate / Visitante), para resaltarla.
-                            # _goles_key: si corresponde mostrar los números
-                            # del marcador exacto en vez del placeholder "–".
-                            # Son independientes: se puede elegir el signo sin
-                            # cargar el marcador exacto (por eso quien solo
-                            # marca una caja sigue viendo "–" en los goles,
-                            # incluso después de guardar y de recargar la
-                            # página, gracias a la columna `sin_marcador` que
-                            # se guarda en la base). Usamos setdefault (no
-                            # asignación directa) para no pisar, en un rerun
-                            # posterior, la elección que ya había hecho el
-                            # jugador en esta sesión.
-                            if gl_pred_prev is not None and gv_pred_prev is not None:
-                                _guardado_sin_marcador = bool(prev.get("sin_marcador")) if prev else False
-                                st.session_state.setdefault(_elegido_key, True)
-                                st.session_state.setdefault(_goles_key, not _guardado_sin_marcador)
-                            else:
-                                st.session_state.setdefault(_elegido_key, False)
-                                st.session_state.setdefault(_goles_key, False)
-
-                            # Valor actualmente cargado (lo que ya está en el
-                            # input o el preset elegido, aunque todavía no se
-                            # haya guardado) para saber qué signo corresponde.
-                            _gl_actual = st.session_state.get(
-                                _gl_key, gl_pred_prev if gl_pred_prev is not None else 0
-                            )
-                            _gv_actual = st.session_state.get(
-                                _gv_key, gv_pred_prev if gv_pred_prev is not None else 0
-                            )
-                            signo_actual = _calcular_signo(_gl_actual, _gv_actual)
-                            elegido_activo = st.session_state[_elegido_key]
-                            mostrar_goles = st.session_state[_goles_key]
-
-                            # Presets de marcador al elegir cada opción rápida
-                            # (quedan "por debajo" para poder guardar el
-                            # pronóstico aunque no se toquen los goles).
-                            _presets_signo = {"1": (1, 0), "X": (0, 0), "2": (0, 1)}
-
-                            st.markdown('<div class="pick1x2-marker"></div>', unsafe_allow_html=True)
-                            col_p1, col_px, col_p2 = st.columns(3)
-                            _opciones_1x2 = [
-                                (col_p1, "1", local),
-                                (col_px, "X", "Empate"),
-                                (col_p2, "2", visitante),
-                            ]
-                            for _col, _cod, _nombre in _opciones_1x2:
-                                with _col:
-                                    _elegido = elegido_activo and signo_actual == _cod
-                                    st.button(
-                                        f"✓ {_nombre}" if _elegido else _nombre,
-                                        key=f"pick_{_cod}_{key_ns}_{jugador_objetivo_id}_{p['id']}",
-                                        type="primary" if _elegido else "secondary",
-                                        use_container_width=True,
-                                        on_click=_elegir_signo,
-                                        args=(_cod, _gl_key, _gv_key, _elegido_key, p["id"], _presets_signo),
+                            if st.session_state.es_admin:
+                                col_local, col_vs, col_visit = st.columns([4, 3, 4])
+                                with col_local:
+                                    st.markdown(
+                                        f'<div class="fila-equipo">{img_l}{forma_l}<span>{local}</span></div>',
+                                        unsafe_allow_html=True,
+                                    )
+                                with col_vs:
+                                    if ya_jugado:
+                                        st.markdown(
+                                            f'<div style="text-align:center;font-family:\'Bebas Neue\',sans-serif;'
+                                            f'font-size:1.6rem;color:#e8c96b;">{gl_real} - {gv_real}</div>',
+                                            unsafe_allow_html=True,
+                                        )
+                                    else:
+                                        st.markdown(
+                                            '<div style="text-align:center;font-family:\'Bebas Neue\',sans-serif;'
+                                            'font-size:1.2rem;color:#475569;">VS</div>',
+                                            unsafe_allow_html=True,
+                                        )
+                                with col_visit:
+                                    st.markdown(
+                                        f'<div class="fila-equipo derecha"><span>{visitante}</span>{forma_v}{img_v}</div>',
+                                        unsafe_allow_html=True,
                                     )
 
-                            col_gl, col_gv, col_reset, col_estado = st.columns([1, 1, 1.3, 1.6])
-                            _marcador_exacto_habilitado = (
-                                st.session_state.es_admin
-                                or bool(_cargar_config_app().get("boleta_habilitada", True))
-                            )
-                            if not _marcador_exacto_habilitado:
-                                # El admin deshabilitó la carga de marcador
-                                # exacto: se sigue pudiendo elegir 1/X/2
-                                # arriba, pero los goles quedan bloqueados.
-                                # Si el jugador ya tenía un marcador cargado
-                                # de antes, se lo mostramos de solo lectura
-                                # (no se pierde lo que ya había cargado).
-                                gl_new_pred = st.session_state.get(
+                            # ── Predicción de marcador exacto ────────────────────
+                            gl_pred_prev = prev.get("goles_local_pred") if prev else None
+                            gv_pred_prev = prev.get("goles_visitante_pred") if prev else None
+
+                            cerrado_por_horario = (not ya_jugado) and _pronostico_cerrado(p)
+
+                            if editable and not ya_jugado and not cerrado_por_horario:
+                                _gl_key = f"gl_{key_ns}_{jugador_objetivo_id}_{p['id']}"
+                                _gv_key = f"gv_{key_ns}_{jugador_objetivo_id}_{p['id']}"
+                                _elegido_key = f"elegido_{key_ns}_{jugador_objetivo_id}_{p['id']}"
+                                _goles_key = f"mostrargoles_{key_ns}_{jugador_objetivo_id}_{p['id']}"
+
+                                # _elegido_key: si ya se marcó una caja (Local /
+                                # Empate / Visitante), para resaltarla.
+                                # _goles_key: si corresponde mostrar los números
+                                # del marcador exacto en vez del placeholder "–".
+                                # Son independientes: se puede elegir el signo sin
+                                # cargar el marcador exacto (por eso quien solo
+                                # marca una caja sigue viendo "–" en los goles,
+                                # incluso después de guardar y de recargar la
+                                # página, gracias a la columna `sin_marcador` que
+                                # se guarda en la base). Usamos setdefault (no
+                                # asignación directa) para no pisar, en un rerun
+                                # posterior, la elección que ya había hecho el
+                                # jugador en esta sesión.
+                                if gl_pred_prev is not None and gv_pred_prev is not None:
+                                    _guardado_sin_marcador = bool(prev.get("sin_marcador")) if prev else False
+                                    st.session_state.setdefault(_elegido_key, True)
+                                    st.session_state.setdefault(_goles_key, not _guardado_sin_marcador)
+                                else:
+                                    st.session_state.setdefault(_elegido_key, False)
+                                    st.session_state.setdefault(_goles_key, False)
+
+                                # Valor actualmente cargado (lo que ya está en el
+                                # input o el preset elegido, aunque todavía no se
+                                # haya guardado) para saber qué signo corresponde.
+                                _gl_actual = st.session_state.get(
                                     _gl_key, gl_pred_prev if gl_pred_prev is not None else 0
                                 )
-                                gv_new_pred = st.session_state.get(
+                                _gv_actual = st.session_state.get(
                                     _gv_key, gv_pred_prev if gv_pred_prev is not None else 0
                                 )
-                                with col_gl:
-                                    st.caption(f"Goles {local}")
-                                    if gl_pred_prev is not None:
-                                        st.markdown(
-                                            f"<div style='text-align:center;font-weight:600;'>{gl_pred_prev}</div>",
-                                            unsafe_allow_html=True,
+                                signo_actual = _calcular_signo(_gl_actual, _gv_actual)
+                                elegido_activo = st.session_state[_elegido_key]
+                                mostrar_goles = st.session_state[_goles_key]
+
+                                # Presets de marcador al elegir cada opción rápida
+                                # (quedan "por debajo" para poder guardar el
+                                # pronóstico aunque no se toquen los goles).
+                                _presets_signo = {"1": (1, 0), "X": (0, 0), "2": (0, 1)}
+
+                                st.markdown('<div class="pick1x2-marker"></div>', unsafe_allow_html=True)
+                                col_p1, col_px, col_p2 = st.columns(3)
+                                _opciones_1x2 = [
+                                    (col_p1, "1", local),
+                                    (col_px, "X", "Empate"),
+                                    (col_p2, "2", visitante),
+                                ]
+                                for _col, _cod, _nombre in _opciones_1x2:
+                                    with _col:
+                                        _elegido = elegido_activo and signo_actual == _cod
+                                        st.button(
+                                            f"✓ {_nombre}" if _elegido else _nombre,
+                                            key=f"pick_{_cod}_{key_ns}_{jugador_objetivo_id}_{p['id']}",
+                                            type="primary" if _elegido else "secondary",
+                                            use_container_width=True,
+                                            on_click=_elegir_signo,
+                                            args=(_cod, _gl_key, _gv_key, _elegido_key, p["id"], _presets_signo),
                                         )
-                                    else:
-                                        st.caption("🔒 Deshabilitado")
-                                with col_gv:
-                                    st.caption(f"Goles {visitante}")
-                                    if gv_pred_prev is not None:
-                                        st.markdown(
-                                            f"<div style='text-align:center;font-weight:600;'>{gv_pred_prev}</div>",
-                                            unsafe_allow_html=True,
-                                        )
-                                    else:
-                                        st.caption("🔒 Deshabilitado")
-                            elif mostrar_goles:
-                                with col_gl:
-                                    gl_new_pred = st.number_input(
-                                        f"Goles {local}", min_value=0, max_value=15,
-                                        value=gl_pred_prev if gl_pred_prev is not None else 0,
-                                        key=_gl_key,
-                                        on_change=_autoguardar_marcador,
-                                        args=(_elegido_key, _gl_key, _gv_key, p["id"]),
-                                    )
-                                with col_gv:
-                                    gv_new_pred = st.number_input(
-                                        f"Goles {visitante}", min_value=0, max_value=15,
-                                        value=gv_pred_prev if gv_pred_prev is not None else 0,
-                                        key=_gv_key,
-                                        on_change=_autoguardar_marcador,
-                                        args=(_elegido_key, _gl_key, _gv_key, p["id"]),
-                                    )
-                            else:
-                                # Sin marcador exacto cargado todavía: mostramos
-                                # un placeholder "–" (que puede ya tener un
-                                # signo elegido "por debajo", si se tocó una
-                                # caja Local/Empate/Visitante). Al tocarlo se
-                                # "activan" los inputs numéricos Y se guarda
-                                # de una el 0-0 inicial, para que quede
-                                # registrado en la base sin depender de que el
-                                # usuario después toque los números.
-                                gl_new_pred = st.session_state.get(_gl_key, 0)
-                                gv_new_pred = st.session_state.get(_gv_key, 0)
-                                with col_gl:
-                                    st.caption(f"Goles {local}")
-                                    st.button(
-                                        "–", key=f"activar_gl_{key_ns}_{jugador_objetivo_id}_{p['id']}",
-                                        use_container_width=True,
-                                        help="Tocá para cargar el marcador exacto",
-                                        on_click=_activar_marcador_exacto,
-                                        args=(_goles_key, _elegido_key, p["id"]),
-                                    )
-                                with col_gv:
-                                    st.caption(f"Goles {visitante}")
-                                    st.button(
-                                        "–", key=f"activar_gv_{key_ns}_{jugador_objetivo_id}_{p['id']}",
-                                        use_container_width=True,
-                                        help="Tocá para cargar el marcador exacto",
-                                        on_click=_activar_marcador_exacto,
-                                        args=(_goles_key, _elegido_key, p["id"]),
-                                    )
-                            with col_reset:
-                                st.markdown("<div style='height:28px;'></div>", unsafe_allow_html=True)
-                                st.button(
-                                    "🔄 Resetear",
-                                    key=f"resetear_{key_ns}_{jugador_objetivo_id}_{p['id']}",
-                                    use_container_width=True,
-                                    disabled=(gl_pred_prev is None and gv_pred_prev is None),
-                                    help="Borra el pronóstico cargado para este partido.",
-                                    on_click=_resetear_y_limpiar,
-                                    args=(_gl_key, _gv_key, _elegido_key, _goles_key, p["id"]),
+
+                                col_gl, col_gv, col_reset, col_estado = st.columns([1, 1, 1.3, 1.6])
+                                _marcador_exacto_habilitado = (
+                                    st.session_state.es_admin
+                                    or bool(_cargar_config_app().get("boleta_habilitada", True))
                                 )
-                            with col_estado:
-                                st.markdown("<div style='height:28px;'></div>", unsafe_allow_html=True)
-                                st.markdown(_badge_signo(signo_prev), unsafe_allow_html=True)
-
-                        else:
-                            # Solo lectura: partido ya jugado, o cerrado por
-                            # horario (fecha/hora confirmada y dentro de la
-                            # ventana de cierre), o boleta no editable.
-                            col_pron, col_pts = st.columns([3, 2])
-                            with col_pron:
-                                if gl_pred_prev is not None and gv_pred_prev is not None:
-                                    st.markdown(
-                                        f'<span class="badge-sin">Tu pronóstico: {gl_pred_prev} - {gv_pred_prev}</span> '
-                                        + _badge_signo(signo_prev),
-                                        unsafe_allow_html=True,
+                                if not _marcador_exacto_habilitado:
+                                    # El admin deshabilitó la carga de marcador
+                                    # exacto: se sigue pudiendo elegir 1/X/2
+                                    # arriba, pero los goles quedan bloqueados.
+                                    # Si el jugador ya tenía un marcador cargado
+                                    # de antes, se lo mostramos de solo lectura
+                                    # (no se pierde lo que ya había cargado).
+                                    gl_new_pred = st.session_state.get(
+                                        _gl_key, gl_pred_prev if gl_pred_prev is not None else 0
                                     )
+                                    gv_new_pred = st.session_state.get(
+                                        _gv_key, gv_pred_prev if gv_pred_prev is not None else 0
+                                    )
+                                    with col_gl:
+                                        st.caption(f"Goles {local}")
+                                        if gl_pred_prev is not None:
+                                            st.markdown(
+                                                f"<div style='text-align:center;font-weight:600;'>{gl_pred_prev}</div>",
+                                                unsafe_allow_html=True,
+                                            )
+                                        else:
+                                            st.caption("🔒 Deshabilitado")
+                                    with col_gv:
+                                        st.caption(f"Goles {visitante}")
+                                        if gv_pred_prev is not None:
+                                            st.markdown(
+                                                f"<div style='text-align:center;font-weight:600;'>{gv_pred_prev}</div>",
+                                                unsafe_allow_html=True,
+                                            )
+                                        else:
+                                            st.caption("🔒 Deshabilitado")
+                                elif mostrar_goles:
+                                    with col_gl:
+                                        gl_new_pred = st.number_input(
+                                            f"Goles {local}", min_value=0, max_value=15,
+                                            value=gl_pred_prev if gl_pred_prev is not None else 0,
+                                            key=_gl_key,
+                                            on_change=_autoguardar_marcador,
+                                            args=(_elegido_key, _gl_key, _gv_key, p["id"]),
+                                        )
+                                    with col_gv:
+                                        gv_new_pred = st.number_input(
+                                            f"Goles {visitante}", min_value=0, max_value=15,
+                                            value=gv_pred_prev if gv_pred_prev is not None else 0,
+                                            key=_gv_key,
+                                            on_change=_autoguardar_marcador,
+                                            args=(_elegido_key, _gl_key, _gv_key, p["id"]),
+                                        )
                                 else:
-                                    st.markdown(_badge_signo(signo_prev), unsafe_allow_html=True)
-                                if cerrado_por_horario:
-                                    st.markdown(
-                                        '<span class="badge-admin">🔒 Pronósticos cerrados '
-                                        f'(desde {MINUTOS_CIERRE_ANTES} min. antes del partido)</span>',
-                                        unsafe_allow_html=True,
+                                    # Sin marcador exacto cargado todavía: mostramos
+                                    # un placeholder "–" (que puede ya tener un
+                                    # signo elegido "por debajo", si se tocó una
+                                    # caja Local/Empate/Visitante). Al tocarlo se
+                                    # "activan" los inputs numéricos Y se guarda
+                                    # de una el 0-0 inicial, para que quede
+                                    # registrado en la base sin depender de que el
+                                    # usuario después toque los números.
+                                    gl_new_pred = st.session_state.get(_gl_key, 0)
+                                    gv_new_pred = st.session_state.get(_gv_key, 0)
+                                    with col_gl:
+                                        st.caption(f"Goles {local}")
+                                        st.button(
+                                            "–", key=f"activar_gl_{key_ns}_{jugador_objetivo_id}_{p['id']}",
+                                            use_container_width=True,
+                                            help="Tocá para cargar el marcador exacto",
+                                            on_click=_activar_marcador_exacto,
+                                            args=(_goles_key, _elegido_key, p["id"]),
+                                        )
+                                    with col_gv:
+                                        st.caption(f"Goles {visitante}")
+                                        st.button(
+                                            "–", key=f"activar_gv_{key_ns}_{jugador_objetivo_id}_{p['id']}",
+                                            use_container_width=True,
+                                            help="Tocá para cargar el marcador exacto",
+                                            on_click=_activar_marcador_exacto,
+                                            args=(_goles_key, _elegido_key, p["id"]),
+                                        )
+                                with col_reset:
+                                    st.markdown("<div style='height:28px;'></div>", unsafe_allow_html=True)
+                                    st.button(
+                                        "🔄 Resetear",
+                                        key=f"resetear_{key_ns}_{jugador_objetivo_id}_{p['id']}",
+                                        use_container_width=True,
+                                        disabled=(gl_pred_prev is None and gv_pred_prev is None),
+                                        help="Borra el pronóstico cargado para este partido.",
+                                        on_click=_resetear_y_limpiar,
+                                        args=(_gl_key, _gv_key, _elegido_key, _goles_key, p["id"]),
                                     )
-                                if st.session_state.es_admin:
-                                    _cierre_dbg, _error_dbg = _momento_cierre(p)
-                                    if _error_dbg:
-                                        st.caption(f"⚠️ {_error_dbg}")
-                                    elif _cierre_dbg is not None:
-                                        st.caption(
-                                            f"🕒 Cierre de pronóstico: {_cierre_dbg.strftime('%d/%m/%Y %H:%M')} (ARG) · "
-                                            f"Ahora: {datetime.now(TZ_ARG).strftime('%d/%m/%Y %H:%M')} (ARG)"
-                                        )
-                            with col_pts:
-                                if ya_jugado and signo_prev:
-                                    pts = prev.get("puntos") if prev else None
-                                    if pts == 3:
+                                with col_estado:
+                                    st.markdown("<div style='height:28px;'></div>", unsafe_allow_html=True)
+                                    st.markdown(_badge_signo(signo_prev), unsafe_allow_html=True)
+
+                            else:
+                                # Solo lectura: partido ya jugado, o cerrado por
+                                # horario (fecha/hora confirmada y dentro de la
+                                # ventana de cierre), o boleta no editable.
+                                col_pron, col_pts = st.columns([3, 2])
+                                with col_pron:
+                                    if gl_pred_prev is not None and gv_pred_prev is not None:
                                         st.markdown(
-                                            '<span class="badge-ok">✅ Resultado exacto</span>'
-                                            '<span class="badge-pts">+3 pts</span>',
-                                            unsafe_allow_html=True,
-                                        )
-                                    elif pts and pts >= 1:
-                                        st.markdown(
-                                            '<span class="badge-ok">✅ Acertaste el signo</span>'
-                                            '<span class="badge-pts">+1 pt</span>',
+                                            f'<span class="badge-sin">Tu pronóstico: {gl_pred_prev} - {gv_pred_prev}</span> '
+                                            + _badge_signo(signo_prev),
                                             unsafe_allow_html=True,
                                         )
                                     else:
+                                        st.markdown(_badge_signo(signo_prev), unsafe_allow_html=True)
+                                    if cerrado_por_horario:
                                         st.markdown(
-                                            f'<span class="badge-sin">❌ No acertaste · Resultado: {_badge_signo(signo_real)}</span>',
+                                            '<span class="badge-admin">🔒 Pronósticos cerrados '
+                                            f'(desde {MINUTOS_CIERRE_ANTES} min. antes del partido)</span>',
                                             unsafe_allow_html=True,
                                         )
-                                elif ya_jugado and not signo_prev:
-                                    st.markdown(
-                                        f'<span class="badge-sin">Sin pronóstico · Fue: {_badge_signo(signo_real)}</span>',
-                                        unsafe_allow_html=True,
-                                    )
+                                    if st.session_state.es_admin:
+                                        _cierre_dbg, _error_dbg = _momento_cierre(p)
+                                        if _error_dbg:
+                                            st.caption(f"⚠️ {_error_dbg}")
+                                        elif _cierre_dbg is not None:
+                                            st.caption(
+                                                f"🕒 Cierre de pronóstico: {_cierre_dbg.strftime('%d/%m/%Y %H:%M')} (ARG) · "
+                                                f"Ahora: {datetime.now(TZ_ARG).strftime('%d/%m/%Y %H:%M')} (ARG)"
+                                            )
+                                with col_pts:
+                                    if ya_jugado and signo_prev:
+                                        pts = prev.get("puntos") if prev else None
+                                        if pts == 3:
+                                            st.markdown(
+                                                '<span class="badge-ok">✅ Resultado exacto</span>'
+                                                '<span class="badge-pts">+3 pts</span>',
+                                                unsafe_allow_html=True,
+                                            )
+                                        elif pts and pts >= 1:
+                                            st.markdown(
+                                                '<span class="badge-ok">✅ Acertaste el signo</span>'
+                                                '<span class="badge-pts">+1 pt</span>',
+                                                unsafe_allow_html=True,
+                                            )
+                                        else:
+                                            st.markdown(
+                                                f'<span class="badge-sin">❌ No acertaste · Resultado: {_badge_signo(signo_real)}</span>',
+                                                unsafe_allow_html=True,
+                                            )
+                                    elif ya_jugado and not signo_prev:
+                                        st.markdown(
+                                            f'<span class="badge-sin">Sin pronóstico · Fue: {_badge_signo(signo_real)}</span>',
+                                            unsafe_allow_html=True,
+                                        )
 
-                        st.markdown("<hr style='opacity:0.08;margin:8px 0;'>", unsafe_allow_html=True)
+                            if st.session_state.es_admin:
+                                st.markdown("<hr style='opacity:0.08;margin:8px 0;'>", unsafe_allow_html=True)
 
     # ── Botón flotante de WhatsApp (solo en la boleta propia del jugador) ──
     # Va al FINAL del fragmento a propósito: así, cada vez que el jugador
@@ -5063,6 +5303,17 @@ def _mostrar_boleta_fragment(jugador_objetivo_id, jugador_objetivo_nombre, edita
 # VISTA JUGADOR NORMAL
 # ══════════════════════════════════════════════════════════════════════════
 if not st.session_state.es_admin:
+    st.markdown(
+        '<div class="cal-hero">'
+        f'<div class="cal-hero-l"><div class="cal-hero-ico">{_l1_ico("cal", 30)}</div>'
+        '<div><small>LIGUE 1 McDONALD’S · FACTURE NUMÉRIQUE</small>'
+        '<h3>MI <em>BOLETA</em></h3></div></div>'
+        '<div class="cal-hero-r">'
+        f'<span class="cal-pill">{_l1_ico("pito", 15)}Signo acertado: 1 pt</span>'
+        f'<span class="cal-pill">{_l1_ico("balon", 15)}Marcador exacto: 3 pts</span>'
+        "</div></div>",
+        unsafe_allow_html=True,
+    )
     mostrar_boleta(
         st.session_state.jugador_id,
         st.session_state.jugador_nombre,
