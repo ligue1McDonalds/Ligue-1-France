@@ -2511,7 +2511,6 @@ st.markdown(
     [class*="st-key-l1_nav"] { width: auto !important; flex: 0 0 auto !important; }
     .st-key-l1_nav_cal { margin-left: 31px; }
     .st-key-l1_nav_fact { margin-left: 26px; }
-    .st-key-l1_nav_reg { margin-left: 26px; }
 
     /* Logo alineado con el menú: todos los ítems de la izquierda comparten la
        misma altura y se centran verticalmente en la barra. */
@@ -2520,56 +2519,13 @@ st.markdown(
         margin: 0 !important; padding: 0 !important; }
     .st-key-l1_left [data-testid="stMarkdown"], .st-key-l1_left [data-testid="stMarkdownContainer"] {
         display: flex; align-items: center; height: 40px; margin: 0 !important; padding: 0 !important; }
-    .l1-left { display: flex; align-items: center; height: 40px; margin: 0; padding: 0; }
-    .l1-logo { display: block; margin: 0; position: relative; top: var(--l1-logo-y, 0px); }
+    /* El bloque del logo tiene ancho propio fijo: el menú nunca se le encima. */
+    .st-key-l1_left > *:first-child { flex: 0 0 106px !important; width: 106px !important; min-width: 106px !important; }
+    .st-key-l1_left > *:first-child [data-testid="stMarkdown"],
+    .st-key-l1_left > *:first-child [data-testid="stMarkdownContainer"] { flex: 0 0 106px; width: 106px; min-width: 106px; }
+    .l1-left { display: flex; align-items: center; flex: 0 0 106px; width: 106px; min-width: 106px; height: 40px; margin: 0; padding: 0; }
+    .l1-logo { display: block; flex: 0 0 106px; width: 106px; min-width: 106px; margin: 0; position: relative; top: var(--l1-logo-y, 0px); }
 
-    /* LOGIN / PASS: los recuadros con contorno azul y rojo son los campos para escribir.
-       Azul = usuario · Rojo = contraseña. Enter o LOGIN/PASS ingresan. */
-    .st-key-l1_mb { display: none !important; }
-    .st-key-l1_dk { display: flex !important; flex-direction: row !important; flex-wrap: nowrap !important;
-        align-items: center; gap: 26px !important; width: auto !important; flex: 0 0 auto !important; }
-    .st-key-l1_gA, .st-key-l1_gB { display: flex !important; flex-direction: row !important; flex-wrap: nowrap !important;
-        align-items: center; gap: 14px !important; width: auto !important; }
-    .st-key-l1_gA > *, .st-key-l1_gB > * { width: auto !important; flex: 0 0 auto !important; min-width: 0; }
-    .st-key-l1_gA_btn, .st-key-l1_gB_btn { width: 61px !important; }
-    .st-key-hdr_user, .st-key-hdr_pwd { width: 140px !important; }
-    .st-key-l1_gA_btn button, .st-key-l1_gB_btn button {
-        position: relative; display: flex; align-items: center; justify-content: center;
-        width: 61px; min-width: 0; height: 40px; min-height: 0; padding: 0; margin: 0;
-        border: 0 !important; border-radius: 3px; box-shadow: none !important;
-        transform: skewX(-15deg); line-height: 1; }
-    .st-key-l1_gA_btn button, .st-key-l1_gA_btn button:hover, .st-key-l1_gA_btn button:focus,
-    .st-key-l1_gA_btn button:active { background: #005FFF !important; }
-    .st-key-l1_gB_btn button, .st-key-l1_gB_btn button:hover, .st-key-l1_gB_btn button:focus,
-    .st-key-l1_gB_btn button:active { background: #EDDECB !important; }
-    .st-key-l1_gA_btn button:hover, .st-key-l1_gB_btn button:hover { filter: brightness(1.08); }
-    .st-key-l1_gA_btn button p, .st-key-l1_gB_btn button p {
-        font: 700 18px/1 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif !important;
-        letter-spacing: 0; margin: 0; transform: skewX(15deg); white-space: nowrap; }
-    .st-key-l1_gA_btn button p { color: #fff !important; }
-    .st-key-l1_gB_btn button p { color: #FF011A !important; }
-    .st-key-hdr_user [data-baseweb="input"], .st-key-hdr_pwd [data-baseweb="input"] {
-        background: transparent !important; height: 40px; min-height: 0; border-radius: 3px !important;
-        transform: skewX(-15deg); box-shadow: none !important; border-width: 2px !important; border-style: solid !important;
-        transition: background .2s; }
-    .st-key-hdr_user [data-baseweb="input"] { border-color: #005FFF !important; }
-    .st-key-hdr_pwd [data-baseweb="input"] { border-color: #FF011A !important; }
-    .st-key-hdr_user [data-baseweb="input"]:focus-within { background: rgba(0,95,255,.14) !important; }
-    .st-key-hdr_pwd [data-baseweb="input"]:focus-within { background: rgba(255,1,26,.12) !important; }
-    .st-key-hdr_user [data-baseweb="base-input"], .st-key-hdr_pwd [data-baseweb="base-input"] {
-        background: transparent !important; height: 100%; }
-    .st-key-hdr_user input, .st-key-hdr_pwd input {
-        transform: skewX(15deg); height: 100%; padding: 0 12px !important; color: #fff !important;
-        font: 700 17px/1 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif !important; letter-spacing: .3px; }
-    .st-key-hdr_user input::placeholder { color: rgba(0,95,255,.85) !important; opacity: 1; }
-    .st-key-hdr_pwd input::placeholder { color: rgba(255,1,26,.85) !important; opacity: 1; }
-    .st-key-hdr_user [data-testid="InputInstructions"], .st-key-hdr_pwd [data-testid="InputInstructions"],
-    .st-key-hdr_pwd [data-baseweb="input"] button { display: none !important; }
-    @media (max-width: 1180px) {
-        .st-key-l1_dk { display: none !important; }
-        .st-key-l1_mb { display: flex !important; flex-direction: row !important; align-items: center;
-            width: auto !important; flex: 0 0 auto !important; gap: 0 !important; }
-    }
     [class*="st-key-l1_nav"] button, [class*="st-key-l1_nav"] button:hover,
     [class*="st-key-l1_nav"] button:focus, [class*="st-key-l1_nav"] button:active {
         background: transparent !important; border: 0 !important; box-shadow: none !important;
@@ -3583,24 +3539,55 @@ sesion_activa = st.session_state.es_admin or st.session_state.jugador_id is not 
 #   PASS  → crear cuenta (el "pase" para entrar al prode)
 # Con sesión iniciada los botones pasan a ser SALIR + nombre (o ADMIN).
 # ══════════════════════════════════════════════════════════════════════════
+def _lg_hero(chico, titulo, ico_svg):
+    return (
+        '<div class="cal-hero lg-hero">'
+        f'<div class="cal-hero-l"><div class="cal-hero-ico">{ico_svg}</div>'
+        f'<div><small>{chico}</small><h3>{titulo}</h3></div></div></div>'
+    )
+
+
+_LG_ICO_USER = (
+    '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#FF80E1" stroke-width="1.9" '
+    'stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/>'
+    '<path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>'
+)
+_LG_ICO_PLUS = (
+    '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#FF80E1" stroke-width="1.9" '
+    'stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="4"/>'
+    '<path d="M2 21c0-3.9 3.1-6.5 7-6.5M18 8v8M14 12h8"/></svg>'
+)
+
+
 @st.dialog("Ingresar")
 def _l1_dialogo_login():
-    modo = st.radio("Ingresar como:", ["Jugador", "Admin"], key="modo_login", horizontal=True)
+    st.markdown(
+        _lg_hero("LIGUE 1 McDONALD’S · FACTURE NUMÉRIQUE", "BIENVENIDO <em>DE VUELTA</em>", _LG_ICO_USER),
+        unsafe_allow_html=True,
+    )
+    modo = st.radio(
+        "Ingresar como", ["Jugador", "Admin"], key="modo_login", horizontal=True,
+        label_visibility="collapsed",
+    )
 
-    if modo == "Admin":
-        user_a = st.text_input("Usuario admin", key="admin_user")
-        pwd_a  = st.text_input("Contraseña", type="password", key="admin_pwd")
-        if st.button("Ingresar", use_container_width=True, key="btn_admin"):
-            if user_a.strip() == ADMIN_USERNAME and pwd_a == ADMIN_PASSWORD:
+    with st.form("form_login_dlg", clear_on_submit=False):
+        if modo == "Admin":
+            user_in = st.text_input("Usuario admin", key="admin_user", placeholder="admin")
+            pwd_in = st.text_input("Contraseña", type="password", key="admin_pwd", placeholder="••••••••")
+        else:
+            user_in = st.text_input("Usuario", key="login_user", placeholder="tu usuario")
+            pwd_in = st.text_input("Contraseña", type="password", key="login_pwd", placeholder="••••••••")
+        enviar = st.form_submit_button("INGRESAR", use_container_width=True, type="primary")
+
+    if enviar:
+        if modo == "Admin":
+            if user_in.strip() == ADMIN_USERNAME and pwd_in == ADMIN_PASSWORD:
                 st.session_state.es_admin = True
                 st.session_state._recien_logueado = True
                 st.rerun()
             else:
                 st.error("Usuario o contraseña de admin incorrectos.")
-    else:
-        user_in = st.text_input("Usuario", key="login_user")
-        pwd_in  = st.text_input("Contraseña", type="password", key="login_pwd")
-        if st.button("Ingresar", use_container_width=True, key="btn_ingresar"):
+        else:
             try:
                 res = (
                     sb.table("jugadores")
@@ -3618,13 +3605,25 @@ def _l1_dialogo_login():
             except Exception as e:
                 st.error(f"Error al ingresar: {e}")
 
+    st.markdown('<div class="lg-pie"><span>¿Todavía no tenés cuenta?</span></div>', unsafe_allow_html=True)
+    if st.button("CREAR CUENTA", key="lg_ir_reg", use_container_width=True):
+        st.session_state["_l1_abrir"] = "pass"
+        st.rerun()
+
 
 @st.dialog("Crear cuenta")
 def _l1_dialogo_pass():
-    nombre_new = st.text_input("Tu nombre", key="reg_nombre")
-    user_new   = st.text_input("Elegí un usuario", key="reg_user")
-    pwd_new    = st.text_input("Elegí una contraseña", type="password", key="reg_pwd")
-    if st.button("Crear cuenta", use_container_width=True, key="btn_registrar"):
+    st.markdown(
+        _lg_hero("LIGUE 1 McDONALD’S · TU PASE AL PRODE", "CREÁ <em>TU CUENTA</em>", _LG_ICO_PLUS),
+        unsafe_allow_html=True,
+    )
+    with st.form("form_registro_dlg", clear_on_submit=False):
+        nombre_new = st.text_input("Tu nombre", key="reg_nombre", placeholder="Nombre y apellido")
+        user_new   = st.text_input("Elegí un usuario", key="reg_user", placeholder="sin espacios")
+        pwd_new    = st.text_input("Elegí una contraseña", type="password", key="reg_pwd", placeholder="••••••••")
+        enviar = st.form_submit_button("CREAR CUENTA", use_container_width=True, type="primary")
+
+    if enviar:
         if not (nombre_new.strip() and user_new.strip() and pwd_new):
             st.warning("Completá nombre, usuario y contraseña.")
         else:
@@ -3655,6 +3654,11 @@ def _l1_dialogo_pass():
                     st.rerun()
             except Exception as e:
                 st.error(f"Error al crear la cuenta: {e}")
+
+    st.markdown('<div class="lg-pie"><span>¿Ya tenés cuenta?</span></div>', unsafe_allow_html=True)
+    if st.button("INGRESAR", key="lg_ir_login", use_container_width=True):
+        st.session_state["_l1_abrir"] = "login"
+        st.rerun()
 
 
 @st.dialog("Panel Admin")
@@ -3757,6 +3761,45 @@ st.markdown(
     .cal-score { font-weight: 800; font-size: 42px; line-height: 1; letter-spacing: -1.5px; white-space: nowrap; text-align: center; }
     .cal-score i { font-style: normal; color: #FF80E1; margin: 0 4px; }
     .cal-score.hora { font-size: 30px; }
+    /* ── Ventanas de ingreso / crear cuenta ── */
+    div[role="dialog"]:has(.lg-hero) { background: #121211 !important; border: 1px solid rgba(255,128,225,.28); border-radius: 16px; }
+    div[role="dialog"]:has(.lg-hero) h2 { display: none; }
+    .lg-hero { padding: 16px 18px; margin: 0 0 14px; }
+    .lg-hero .cal-hero-ico { width: 52px; height: 52px; }
+    .lg-hero h3 { font-size: 30px !important; }
+    .lg-hero small { font-size: 13px; }
+    div[role="dialog"]:has(.lg-hero) [data-testid="stWidgetLabel"] p {
+        font: 700 15px/1 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif; letter-spacing: .4px; color: #A9A7A2; }
+    div[role="dialog"]:has(.lg-hero) [data-baseweb="input"], div[role="dialog"]:has(.lg-hero) [data-baseweb="base-input"] {
+        background: #1B1B1A !important; border-radius: 10px !important; }
+    div[role="dialog"]:has(.lg-hero) [data-baseweb="input"] { border: 1px solid rgba(255,255,255,.12) !important; transition: border-color .2s, box-shadow .2s; }
+    div[role="dialog"]:has(.lg-hero) [data-baseweb="input"]:focus-within { border-color: #FF80E1 !important; box-shadow: 0 0 0 1px #FF80E1 !important; }
+    div[role="dialog"]:has(.lg-hero) input { color: #fff !important; font-size: 16px; padding-top: 11px; padding-bottom: 11px; }
+    div[role="dialog"]:has(.lg-hero) input::placeholder { color: #6F6E6A !important; }
+    div[role="dialog"]:has(.lg-hero) [data-testid="stForm"] { border: 0; padding: 0; }
+    div[role="dialog"]:has(.lg-hero) [data-testid="InputInstructions"] { display: none; }
+    div[role="dialog"]:has(.lg-hero) [data-testid="stFormSubmitButton"] button, div[role="dialog"]:has(.lg-hero) [class*="st-key-lg_ir_"] button {
+        min-height: 46px; border-radius: 10px; font-family: 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif; }
+    div[role="dialog"]:has(.lg-hero) [data-testid="stFormSubmitButton"] button { background: #FF80E1 !important; border: 0 !important; margin-top: 4px; }
+    div[role="dialog"]:has(.lg-hero) [data-testid="stFormSubmitButton"] button p { color: #0E0E0E !important; font: 800 20px/1 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif !important; letter-spacing: .5px; }
+    div[role="dialog"]:has(.lg-hero) [data-testid="stFormSubmitButton"] button:hover { filter: brightness(1.07); box-shadow: 0 0 20px rgba(255,128,225,.45); }
+    div[role="dialog"]:has(.lg-hero) [class*="st-key-lg_ir_"] button { background: transparent !important; border: 1px solid rgba(255,255,255,.18) !important; }
+    div[role="dialog"]:has(.lg-hero) [class*="st-key-lg_ir_"] button p { color: #E8E6E1 !important; font: 700 18px/1 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif !important; letter-spacing: .5px; }
+    div[role="dialog"]:has(.lg-hero) [class*="st-key-lg_ir_"] button:hover { border-color: #FF80E1 !important; }
+    div[role="dialog"]:has(.lg-hero) [class*="st-key-lg_ir_"] button:hover p { color: #FF80E1 !important; }
+    .lg-pie { display: flex; align-items: center; gap: 12px; margin: 18px 0 8px; color: #8A8A88;
+        font: 700 15px/1 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif; }
+    .lg-pie::before, .lg-pie::after { content: ""; flex: 1; height: 1px; background: rgba(255,255,255,.1); }
+    /* Jugador / Admin como botones tipo pastilla */
+    div[role="dialog"]:has(.lg-hero) [data-testid="stRadio"] [role="radiogroup"] { gap: 8px; margin-bottom: 6px; }
+    div[role="dialog"]:has(.lg-hero) [data-testid="stRadio"] label { flex: 1; justify-content: center; padding: 9px 14px; border-radius: 10px;
+        background: #1B1B1A; border: 1px solid rgba(255,255,255,.12); cursor: pointer; transition: border-color .2s, background .2s; }
+    div[role="dialog"]:has(.lg-hero) [data-testid="stRadio"] label > div:first-child { display: none; }
+    div[role="dialog"]:has(.lg-hero) [data-testid="stRadio"] label p { font: 700 18px/1 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif; letter-spacing: .4px; color: #C9C7C2; }
+    div[role="dialog"]:has(.lg-hero) [data-testid="stRadio"] label:hover { border-color: #FF80E1; }
+    div[role="dialog"]:has(.lg-hero) [data-testid="stRadio"] label:has(input:checked) { background: #FF80E1; border-color: #FF80E1; }
+    div[role="dialog"]:has(.lg-hero) [data-testid="stRadio"] label:has(input:checked) p { color: #0E0E0E; font-weight: 800; }
+
     .cal-pie { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 11px 14px 14px;
         border-top: 1px solid rgba(255,255,255,.08); font-weight: 700; font-size: 15px; color: #C9C7C2; text-align: center; min-height: 20px; }
     </style>
@@ -3889,38 +3932,6 @@ def _l1_ir_a_boleta():
     )
 
 
-def _l1_login_header(desde_boton=False):
-    """Ingreso desde los recuadros de la barra (azul = usuario, rojo = contraseña).
-    Si el usuario es el del admin, entra como admin; si no, como jugador."""
-    u = (st.session_state.get("hdr_user") or "").strip()
-    p = st.session_state.get("hdr_pwd") or ""
-    if not u or not p:
-        if desde_boton:
-            st.toast("Escribí tu usuario y tu contraseña.", icon="⚠️")
-        return
-    if u == ADMIN_USERNAME and p == ADMIN_PASSWORD:
-        st.session_state.es_admin = True
-        st.session_state._recien_logueado = True
-        st.session_state["hdr_pwd"] = ""
-        return
-    try:
-        res = (
-            sb.table("jugadores")
-            .select("id, nombre, username, password_hash")
-            .eq("username", u.lower())
-            .execute()
-        )
-        if res.data and res.data[0].get("password_hash") == _hash_pwd(p):
-            st.session_state.jugador_id = res.data[0]["id"]
-            st.session_state.jugador_nombre = res.data[0]["nombre"]
-            st.session_state._recien_logueado = True
-            st.session_state["hdr_pwd"] = ""
-        else:
-            st.toast("Usuario o contraseña incorrectos.", icon="❌")
-    except Exception as e:
-        st.toast(f"Error al ingresar: {e}", icon="❌")
-
-
 with _l1_slot:
     with st.container(key="l1_header"):
         with st.container(key="l1_left"):
@@ -3928,9 +3939,6 @@ with _l1_slot:
             if st.button("CALENDAR", key="l1_nav_cal"):
                 _l1_dialogo_calendario()
             _ir_boleta = st.button("FACTURE NUMÉRIQUE", key="l1_nav_fact")
-            if not sesion_activa:
-                if st.button("CREAR CUENTA", key="l1_nav_reg"):
-                    _l1_dialogo_pass()
 
         if st.session_state.es_admin:
             if st.button("SALIR", key="l1_b1_salir"):
@@ -3944,22 +3952,10 @@ with _l1_slot:
             _nombre_chip = (st.session_state.jugador_nombre or "").split(" ")[0][:9].upper()
             st.button(_nombre_chip or "JUGADOR", key="l1_b2_nombre")
         else:
-            # PC: los recuadros azul y rojo son los campos para escribir.
-            with st.container(key="l1_dk"):
-                with st.container(key="l1_gA"):
-                    st.button("LOGIN", key="l1_gA_btn", on_click=_l1_login_header, args=(True,))
-                    st.text_input("Usuario", key="hdr_user", placeholder="USUARIO",
-                                  label_visibility="collapsed", on_change=_l1_login_header)
-                with st.container(key="l1_gB"):
-                    st.button("PASS", key="l1_gB_btn", on_click=_l1_login_header, args=(True,))
-                    st.text_input("Contraseña", key="hdr_pwd", type="password", placeholder="CONTRASEÑA",
-                                  label_visibility="collapsed", on_change=_l1_login_header)
-            # Pantallas angostas: botones que abren el ingreso / la creación de cuenta.
-            with st.container(key="l1_mb"):
-                if st.button("LOGIN", key="l1_b1_login"):
-                    _l1_dialogo_login()
-                if st.button("PASS", key="l1_b2_pass"):
-                    _l1_dialogo_pass()
+            if st.button("LOGIN", key="l1_b1_login"):
+                _l1_dialogo_login()
+            if st.button("PASS", key="l1_b2_pass"):
+                _l1_dialogo_pass()
 
         # Menú de 3 puntitos: solo se ve en el celular (en PC está CALENDAR / FACTURE en la barra).
         _ir_boleta_m = False
@@ -3969,13 +3965,18 @@ with _l1_slot:
                     _l1_dialogo_calendario()
                 if st.button("FACTURE NUMÉRIQUE", key="l1_mnav_fact"):
                     _ir_boleta_m = True
-                if not sesion_activa and st.button("CREAR CUENTA", key="l1_mnav_reg"):
-                    _l1_dialogo_pass()
 
     if _ir_boleta or _ir_boleta_m:
         if sesion_activa:
             _l1_ir_a_boleta()
         else:
+            _l1_dialogo_login()
+
+    _abrir = st.session_state.pop("_l1_abrir", None)
+    if not sesion_activa:
+        if _abrir == "pass":
+            _l1_dialogo_pass()
+        elif _abrir == "login":
             _l1_dialogo_login()
 
     st.markdown(_l1_tira_html(), unsafe_allow_html=True)
@@ -4234,7 +4235,7 @@ _CSS_JUGADOR_L1 = """
 [data-testid="stExpander"] summary { background: transparent; padding: 9px 14px; min-height: 0; transition: background .2s; }
 [data-testid="stExpander"] summary:hover { background: rgba(255,255,255,.03); }
 [data-testid="stExpander"] summary [data-testid="stMarkdownContainer"] p {
-    font: 700 18px/1.15 var(--l1f) !important; letter-spacing: .3px; color: #F1EFEA !important; margin: 0; }
+    font: 500 17px/1.2 var(--l1f) !important; letter-spacing: .2px; color: #E8E6E1 !important; margin: 0; }
 [data-testid="stExpander"] summary [data-testid="stMarkdownContainer"] p::before {
     content: ""; display: inline-block; width: 4px; height: 11px; background: #FF80E1;
     transform: skewX(-18deg); margin-right: 10px; vertical-align: -1px; }
@@ -4242,6 +4243,8 @@ _CSS_JUGADOR_L1 = """
 [data-testid="stExpander"] summary [data-testid="stIconMaterial"],
 [data-testid="stExpander"] summary svg { font-family: "Material Symbols Rounded", "Material Icons" !important;
     color: #FF80E1 !important; font-size: 22px; letter-spacing: normal; font-weight: 400; }
+[data-testid="stExpander"] summary [data-testid="stMarkdownContainer"] [data-testid="stIconMaterial"] {
+    font-size: 20px; vertical-align: -4px; margin: 0 2px; }
 [data-testid="stExpanderDetails"] { padding: 6px 12px 2px; }
 [data-testid="stExpander"] [data-testid="stCaptionContainer"] { font-family: var(--l1f); font-size: 16px; font-weight: 600; color: #A9A7A2; }
 [data-testid="stForm"] { border: 1px solid rgba(255,255,255,.07); border-radius: 12px; background: transparent; }
@@ -4253,7 +4256,14 @@ _CSS_JUGADOR_L1 = """
 [class*="st-key-mcard_"]:hover { border-color: rgba(255,128,225,.65);
     box-shadow: 0 10px 26px rgba(0,0,0,.45), 0 0 16px rgba(255,128,225,.16); }
 [class*="st-key-mcard_"] > * { min-width: 0; }
-[class*="st-key-mcard_"] > *:not(:first-child) { margin-left: 14px; margin-right: 14px; }
+[class*="st-key-mcard_"] > *:first-child { margin-bottom: 0 !important; }
+[class*="st-key-mcard_"] > *:not(:first-child) { margin-left: 14px; margin-right: 14px; width: calc(100% - 28px) !important;
+    box-sizing: border-box; max-width: calc(100% - 28px); }
+[class*="st-key-mcard_"] > *:nth-child(2) { margin-top: 14px !important; }
+[class*="st-key-mcard_"] [data-testid="stHorizontalBlock"] { align-items: center; }
+[class*="st-key-mcard_"] [data-testid="stMarkdownContainer"] p { margin: 0; }
+.badge-sin { line-height: 1; }
+.badge-sin [class^="badge-"] { margin: 0 0 0 4px; padding: 3px 9px; }
 [class*="st-key-mcard_"] > *:last-child { margin-bottom: 14px; }
 [class*="st-key-mcard_"] .pm { margin: 0; }
 [class*="st-key-mcard_"] .cal-top { font-size: 15px; }
@@ -4264,7 +4274,7 @@ _CSS_JUGADOR_L1 = """
 [class*="st-key-mcard_"] .cal-eq .l1-crest { transition: transform .3s, filter .3s; }
 [class*="st-key-mcard_"]:hover .cal-eq .l1-crest { transform: scale(1.12);
     filter: drop-shadow(0 0 16px rgba(255,128,225,.7)) drop-shadow(0 6px 10px rgba(0,0,0,.55)); }
-[class*="st-key-mcard_"] .cal-pie { border-top: 1px solid rgba(255,255,255,.08); border-bottom: 1px solid rgba(255,255,255,.08); }
+[class*="st-key-mcard_"] .cal-pie { border-top: 1px solid rgba(255,255,255,.08); border-bottom: 0; }
 
 /* Local / Empate / Visitante */
 [data-testid="stHorizontalBlock"]:has([class*="st-key-pick_"]) { flex-wrap: nowrap !important; gap: 8px !important; }
@@ -5019,7 +5029,7 @@ def _mostrar_boleta_fragment(jugador_objetivo_id, jugador_objetivo_nombre, edita
                 )
                 _label_fecha = f"Fecha {fecha}  ·  {cargados}/{len(partidos_fecha)} pronósticos cargados"
                 if _partidos_jugados_fecha:
-                    _label_fecha += f"  ·  ✅ {_aciertos_fecha}/{len(_partidos_jugados_fecha)} aciertos"
+                    _label_fecha += f"  ·  :material/trending_up: {_aciertos_fecha}/{len(_partidos_jugados_fecha)} aciertos"
 
                 # Clave de estado del expander: así, aunque el autoguardado
                 # dispare un rerun al tocar un pronóstico, el expander se
