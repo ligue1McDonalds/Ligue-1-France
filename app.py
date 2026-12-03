@@ -2511,6 +2511,65 @@ st.markdown(
     [class*="st-key-l1_nav"] { width: auto !important; flex: 0 0 auto !important; }
     .st-key-l1_nav_cal { margin-left: 31px; }
     .st-key-l1_nav_fact { margin-left: 26px; }
+    .st-key-l1_nav_reg { margin-left: 26px; }
+
+    /* Logo alineado con el menú: todos los ítems de la izquierda comparten la
+       misma altura y se centran verticalmente en la barra. */
+    .st-key-l1_left { align-items: center !important; align-self: center; }
+    .st-key-l1_left > * { display: flex !important; align-items: center !important; height: 40px !important;
+        margin: 0 !important; padding: 0 !important; }
+    .st-key-l1_left [data-testid="stMarkdown"], .st-key-l1_left [data-testid="stMarkdownContainer"] {
+        display: flex; align-items: center; height: 40px; margin: 0 !important; padding: 0 !important; }
+    .l1-left { display: flex; align-items: center; height: 40px; margin: 0; padding: 0; }
+    .l1-logo { display: block; margin: 0; position: relative; top: var(--l1-logo-y, 0px); }
+
+    /* LOGIN / PASS: los recuadros con contorno azul y rojo son los campos para escribir.
+       Azul = usuario · Rojo = contraseña. Enter o LOGIN/PASS ingresan. */
+    .st-key-l1_mb { display: none !important; }
+    .st-key-l1_dk { display: flex !important; flex-direction: row !important; flex-wrap: nowrap !important;
+        align-items: center; gap: 26px !important; width: auto !important; flex: 0 0 auto !important; }
+    .st-key-l1_gA, .st-key-l1_gB { display: flex !important; flex-direction: row !important; flex-wrap: nowrap !important;
+        align-items: center; gap: 14px !important; width: auto !important; }
+    .st-key-l1_gA > *, .st-key-l1_gB > * { width: auto !important; flex: 0 0 auto !important; min-width: 0; }
+    .st-key-l1_gA_btn, .st-key-l1_gB_btn { width: 61px !important; }
+    .st-key-hdr_user, .st-key-hdr_pwd { width: 140px !important; }
+    .st-key-l1_gA_btn button, .st-key-l1_gB_btn button {
+        position: relative; display: flex; align-items: center; justify-content: center;
+        width: 61px; min-width: 0; height: 40px; min-height: 0; padding: 0; margin: 0;
+        border: 0 !important; border-radius: 3px; box-shadow: none !important;
+        transform: skewX(-15deg); line-height: 1; }
+    .st-key-l1_gA_btn button, .st-key-l1_gA_btn button:hover, .st-key-l1_gA_btn button:focus,
+    .st-key-l1_gA_btn button:active { background: #005FFF !important; }
+    .st-key-l1_gB_btn button, .st-key-l1_gB_btn button:hover, .st-key-l1_gB_btn button:focus,
+    .st-key-l1_gB_btn button:active { background: #EDDECB !important; }
+    .st-key-l1_gA_btn button:hover, .st-key-l1_gB_btn button:hover { filter: brightness(1.08); }
+    .st-key-l1_gA_btn button p, .st-key-l1_gB_btn button p {
+        font: 700 18px/1 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif !important;
+        letter-spacing: 0; margin: 0; transform: skewX(15deg); white-space: nowrap; }
+    .st-key-l1_gA_btn button p { color: #fff !important; }
+    .st-key-l1_gB_btn button p { color: #FF011A !important; }
+    .st-key-hdr_user [data-baseweb="input"], .st-key-hdr_pwd [data-baseweb="input"] {
+        background: transparent !important; height: 40px; min-height: 0; border-radius: 3px !important;
+        transform: skewX(-15deg); box-shadow: none !important; border-width: 2px !important; border-style: solid !important;
+        transition: background .2s; }
+    .st-key-hdr_user [data-baseweb="input"] { border-color: #005FFF !important; }
+    .st-key-hdr_pwd [data-baseweb="input"] { border-color: #FF011A !important; }
+    .st-key-hdr_user [data-baseweb="input"]:focus-within { background: rgba(0,95,255,.14) !important; }
+    .st-key-hdr_pwd [data-baseweb="input"]:focus-within { background: rgba(255,1,26,.12) !important; }
+    .st-key-hdr_user [data-baseweb="base-input"], .st-key-hdr_pwd [data-baseweb="base-input"] {
+        background: transparent !important; height: 100%; }
+    .st-key-hdr_user input, .st-key-hdr_pwd input {
+        transform: skewX(15deg); height: 100%; padding: 0 12px !important; color: #fff !important;
+        font: 700 17px/1 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif !important; letter-spacing: .3px; }
+    .st-key-hdr_user input::placeholder { color: rgba(0,95,255,.85) !important; opacity: 1; }
+    .st-key-hdr_pwd input::placeholder { color: rgba(255,1,26,.85) !important; opacity: 1; }
+    .st-key-hdr_user [data-testid="InputInstructions"], .st-key-hdr_pwd [data-testid="InputInstructions"],
+    .st-key-hdr_pwd [data-baseweb="input"] button { display: none !important; }
+    @media (max-width: 1180px) {
+        .st-key-l1_dk { display: none !important; }
+        .st-key-l1_mb { display: flex !important; flex-direction: row !important; align-items: center;
+            width: auto !important; flex: 0 0 auto !important; gap: 0 !important; }
+    }
     [class*="st-key-l1_nav"] button, [class*="st-key-l1_nav"] button:hover,
     [class*="st-key-l1_nav"] button:focus, [class*="st-key-l1_nav"] button:active {
         background: transparent !important; border: 0 !important; box-shadow: none !important;
@@ -3830,6 +3889,38 @@ def _l1_ir_a_boleta():
     )
 
 
+def _l1_login_header(desde_boton=False):
+    """Ingreso desde los recuadros de la barra (azul = usuario, rojo = contraseña).
+    Si el usuario es el del admin, entra como admin; si no, como jugador."""
+    u = (st.session_state.get("hdr_user") or "").strip()
+    p = st.session_state.get("hdr_pwd") or ""
+    if not u or not p:
+        if desde_boton:
+            st.toast("Escribí tu usuario y tu contraseña.", icon="⚠️")
+        return
+    if u == ADMIN_USERNAME and p == ADMIN_PASSWORD:
+        st.session_state.es_admin = True
+        st.session_state._recien_logueado = True
+        st.session_state["hdr_pwd"] = ""
+        return
+    try:
+        res = (
+            sb.table("jugadores")
+            .select("id, nombre, username, password_hash")
+            .eq("username", u.lower())
+            .execute()
+        )
+        if res.data and res.data[0].get("password_hash") == _hash_pwd(p):
+            st.session_state.jugador_id = res.data[0]["id"]
+            st.session_state.jugador_nombre = res.data[0]["nombre"]
+            st.session_state._recien_logueado = True
+            st.session_state["hdr_pwd"] = ""
+        else:
+            st.toast("Usuario o contraseña incorrectos.", icon="❌")
+    except Exception as e:
+        st.toast(f"Error al ingresar: {e}", icon="❌")
+
+
 with _l1_slot:
     with st.container(key="l1_header"):
         with st.container(key="l1_left"):
@@ -3837,6 +3928,9 @@ with _l1_slot:
             if st.button("CALENDAR", key="l1_nav_cal"):
                 _l1_dialogo_calendario()
             _ir_boleta = st.button("FACTURE NUMÉRIQUE", key="l1_nav_fact")
+            if not sesion_activa:
+                if st.button("CREAR CUENTA", key="l1_nav_reg"):
+                    _l1_dialogo_pass()
 
         if st.session_state.es_admin:
             if st.button("SALIR", key="l1_b1_salir"):
@@ -3850,10 +3944,22 @@ with _l1_slot:
             _nombre_chip = (st.session_state.jugador_nombre or "").split(" ")[0][:9].upper()
             st.button(_nombre_chip or "JUGADOR", key="l1_b2_nombre")
         else:
-            if st.button("LOGIN", key="l1_b1_login"):
-                _l1_dialogo_login()
-            if st.button("PASS", key="l1_b2_pass"):
-                _l1_dialogo_pass()
+            # PC: los recuadros azul y rojo son los campos para escribir.
+            with st.container(key="l1_dk"):
+                with st.container(key="l1_gA"):
+                    st.button("LOGIN", key="l1_gA_btn", on_click=_l1_login_header, args=(True,))
+                    st.text_input("Usuario", key="hdr_user", placeholder="USUARIO",
+                                  label_visibility="collapsed", on_change=_l1_login_header)
+                with st.container(key="l1_gB"):
+                    st.button("PASS", key="l1_gB_btn", on_click=_l1_login_header, args=(True,))
+                    st.text_input("Contraseña", key="hdr_pwd", type="password", placeholder="CONTRASEÑA",
+                                  label_visibility="collapsed", on_change=_l1_login_header)
+            # Pantallas angostas: botones que abren el ingreso / la creación de cuenta.
+            with st.container(key="l1_mb"):
+                if st.button("LOGIN", key="l1_b1_login"):
+                    _l1_dialogo_login()
+                if st.button("PASS", key="l1_b2_pass"):
+                    _l1_dialogo_pass()
 
         # Menú de 3 puntitos: solo se ve en el celular (en PC está CALENDAR / FACTURE en la barra).
         _ir_boleta_m = False
@@ -3863,6 +3969,8 @@ with _l1_slot:
                     _l1_dialogo_calendario()
                 if st.button("FACTURE NUMÉRIQUE", key="l1_mnav_fact"):
                     _ir_boleta_m = True
+                if not sesion_activa and st.button("CREAR CUENTA", key="l1_mnav_reg"):
+                    _l1_dialogo_pass()
 
     if _ir_boleta or _ir_boleta_m:
         if sesion_activa:
@@ -4072,13 +4180,13 @@ _CSS_JUGADOR_L1 = """
 /* ── Tarjeta de perfil ── */
 .pc-card { background: radial-gradient(circle at 0% 0%, rgba(255,128,225,.34), transparent 58%), #1B1B1A;
     border: 1px solid rgba(255,255,255,.08); border-radius: 16px; backdrop-filter: none; -webkit-backdrop-filter: none;
-    box-shadow: 0 12px 34px rgba(0,0,0,.5); font-family: var(--l1f); color: #fff; }
+    box-shadow: 0 8px 24px rgba(0,0,0,.35); font-family: var(--l1f); color: #fff; }
 .pc-card::before { display: none; }
-.pc-avatar { font: 800 2.5rem/1 var(--l1f); color: #0E0E0E; background-color: #FF80E1;
+.pc-avatar { font: 700 2.2rem/1 var(--l1f); color: #0E0E0E; background-color: #FF80E1;
     background-image: linear-gradient(135deg, #FF9BE9 0%, #E86CCB 100%); background-size: cover; background-position: center;
     border: 2px solid rgba(255,128,225,.75); box-shadow: 0 0 0 4px rgba(255,128,225,.14), 0 0 26px rgba(255,128,225,.38); }
 .pc-saludo { font: 700 15px/1 var(--l1f); letter-spacing: .6px; color: #A9A7A2; }
-.pc-nombre { font: 800 40px/1 var(--l1f); letter-spacing: .3px; color: #fff; }
+.pc-nombre { font: 700 34px/1 var(--l1f); letter-spacing: .3px; color: #fff; }
 .pc-user { font: 700 19px/1.1 var(--l1f); color: #FF80E1; }
 .pc-tag { font: 700 14px/1 var(--l1f); letter-spacing: .2px; padding: 6px 12px; background: rgba(255,255,255,.08);
     color: #E8E6E1; border: 1px solid rgba(255,255,255,.14); }
@@ -4086,7 +4194,7 @@ _CSS_JUGADOR_L1 = """
 .pc-tag.pc-warn { background: rgba(255,128,225,.14); color: #FF80E1; border-color: rgba(255,128,225,.4); }
 .pc-tag.pc-bad { background: rgba(239,68,68,.14); color: #FF7A7A; border-color: rgba(239,68,68,.3); }
 .pc-rank { background: rgba(255,128,225,.10); border: 1px solid rgba(255,128,225,.5); border-radius: 14px; }
-.pc-rank-pos { font: 800 46px/1 var(--l1f); color: #FF80E1; }
+.pc-rank-pos { font: 700 38px/1 var(--l1f); color: #FF80E1; }
 .pc-rank-sub { font: 700 15px/1.1 var(--l1f); color: #A9A7A2; }
 .pc-rank.pc-r1 { background: rgba(255,128,225,.2); border-color: #FF80E1; box-shadow: 0 0 24px rgba(255,128,225,.35); }
 .pc-rank.pc-r2 { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.35); }
@@ -4094,17 +4202,17 @@ _CSS_JUGADOR_L1 = """
 .pc-rank.pc-r3 { background: rgba(255,170,110,.10); border-color: rgba(255,170,110,.45); }
 .pc-rank.pc-r3 .pc-rank-pos { color: #FFB27A; }
 .pc-rank.pc-rank-off { background: rgba(255,255,255,.05); border-color: rgba(255,255,255,.14); }
-.pc-stat { background: #262625; border: 1px solid rgba(255,255,255,.08); border-radius: 12px; }
-.pc-stat-val { font: 800 36px/1 var(--l1f); color: #fff; }
+.pc-stat { background: #262625; border: 1px solid rgba(255,255,255,.06); border-radius: 10px; }
+.pc-stat-val { font: 700 30px/1 var(--l1f); color: #fff; }
 .pc-stat-lab { font: 700 14px/1.1 var(--l1f); color: #A9A7A2; }
 .pc-stat.pc-gold { background: rgba(255,128,225,.10); border-color: rgba(255,128,225,.45); }
 .pc-stat.pc-gold .pc-stat-val { color: #FF80E1; }
 .pc-sec { font: 700 15px/1 var(--l1f); color: #A9A7A2; letter-spacing: .4px; }
 .pc-mes { background: linear-gradient(90deg, rgba(255,128,225,.22), rgba(255,128,225,.03)); border: 1px solid rgba(255,128,225,.35); border-radius: 12px; }
-.pc-mes-nombre { font: 800 22px/1 var(--l1f); letter-spacing: .4px; color: #FF80E1; }
+.pc-mes-nombre { font: 700 19px/1 var(--l1f); letter-spacing: .4px; color: #FF80E1; }
 .pc-mes-nota { font: 700 15px/1 var(--l1f); color: #A9A7A2; }
 .pc-zona { --zc: #FF80E1 !important; background: #262625; border: 1px solid rgba(255,255,255,.08); border-left: 3px solid #FF80E1; border-radius: 12px; }
-.pc-zona-nombre { font: 800 22px/1 var(--l1f); color: #FF80E1; letter-spacing: .4px; }
+.pc-zona-nombre { font: 700 19px/1 var(--l1f); color: #FF80E1; letter-spacing: .4px; }
 .pc-zona-res { font: 700 15px/1 var(--l1f); color: #A9A7A2; }
 .pc-zona-res b { color: #fff; }
 .pc-bar > span { background: #FF80E1; }
@@ -4118,25 +4226,32 @@ _CSS_JUGADOR_L1 = """
 [class*="st-key-fotodel_"] button { background: #1B1B1A !important; border: 1px solid rgba(255,128,225,.55) !important; }
 [class*="st-key-fotodel_"] button p { color: #FF80E1 !important; }
 
-/* ── Acordeones (Alias/CBU y cada Fecha) ── */
-[data-testid="stExpander"] { background: #1B1B1A !important; border: 1px solid rgba(255,255,255,.08) !important;
-    border-radius: 16px !important; overflow: hidden; margin: 0 0 14px 0; }
+/* ── Acordeones (Alias/CBU y cada Fecha): finos, con marca rosa ── */
+[data-testid="stExpander"] { background: #1B1B1A !important; border: 1px solid rgba(255,255,255,.07) !important;
+    border-radius: 12px !important; overflow: hidden; margin: 0 0 10px 0; transition: border-color .2s; }
+[data-testid="stExpander"]:hover, [data-testid="stExpander"]:has(details[open]) { border-color: rgba(255,128,225,.4) !important; }
 [data-testid="stExpander"] details { border: 0 !important; background: transparent !important; }
-[data-testid="stExpander"] summary { background: #262625; padding: 13px 16px; transition: background .2s; }
-[data-testid="stExpander"] summary:hover { background: #2E2E2B; }
-[data-testid="stExpander"] summary p, [data-testid="stExpander"] summary span {
-    font: 800 21px/1.1 var(--l1f) !important; letter-spacing: .4px; color: #fff !important; }
-[data-testid="stExpander"] summary svg { color: #FF80E1 !important; }
-[data-testid="stExpanderDetails"] { padding: 14px 14px 4px; }
-[data-testid="stExpander"] [data-testid="stCaptionContainer"] { font-family: var(--l1f); font-size: 16px; font-weight: 700; color: #A9A7A2; }
-[data-testid="stForm"] { border: 1px solid rgba(255,255,255,.08); border-radius: 14px; background: #21211F; }
+[data-testid="stExpander"] summary { background: transparent; padding: 9px 14px; min-height: 0; transition: background .2s; }
+[data-testid="stExpander"] summary:hover { background: rgba(255,255,255,.03); }
+[data-testid="stExpander"] summary [data-testid="stMarkdownContainer"] p {
+    font: 700 18px/1.15 var(--l1f) !important; letter-spacing: .3px; color: #F1EFEA !important; margin: 0; }
+[data-testid="stExpander"] summary [data-testid="stMarkdownContainer"] p::before {
+    content: ""; display: inline-block; width: 4px; height: 11px; background: #FF80E1;
+    transform: skewX(-18deg); margin-right: 10px; vertical-align: -1px; }
+/* los íconos de Streamlit (flecha) conservan SU tipografía de íconos */
+[data-testid="stExpander"] summary [data-testid="stIconMaterial"],
+[data-testid="stExpander"] summary svg { font-family: "Material Symbols Rounded", "Material Icons" !important;
+    color: #FF80E1 !important; font-size: 22px; letter-spacing: normal; font-weight: 400; }
+[data-testid="stExpanderDetails"] { padding: 6px 12px 2px; }
+[data-testid="stExpander"] [data-testid="stCaptionContainer"] { font-family: var(--l1f); font-size: 16px; font-weight: 600; color: #A9A7A2; }
+[data-testid="stForm"] { border: 1px solid rgba(255,255,255,.07); border-radius: 12px; background: transparent; }
 
 /* ── Cada partido = una card (igual que las del CALENDAR) ── */
-[class*="st-key-mcard_"] { background: #1B1B1A; border: 1px solid rgba(255,255,255,.08); border-radius: 16px;
-    overflow: hidden; margin: 0 0 16px 0; padding: 0; gap: 10px !important; color: #fff;
+[class*="st-key-mcard_"] { background: #1B1B1A; border: 1px solid rgba(255,255,255,.08); border-radius: 14px;
+    overflow: hidden; margin: 0 0 12px 0; padding: 0; gap: 8px !important; color: #fff;
     font-family: var(--l1f); transition: border-color .25s, box-shadow .25s; }
 [class*="st-key-mcard_"]:hover { border-color: rgba(255,128,225,.65);
-    box-shadow: 0 16px 36px rgba(0,0,0,.55), 0 0 24px rgba(255,128,225,.22); }
+    box-shadow: 0 10px 26px rgba(0,0,0,.45), 0 0 16px rgba(255,128,225,.16); }
 [class*="st-key-mcard_"] > * { min-width: 0; }
 [class*="st-key-mcard_"] > *:not(:first-child) { margin-left: 14px; margin-right: 14px; }
 [class*="st-key-mcard_"] > *:last-child { margin-bottom: 14px; }
@@ -4154,16 +4269,16 @@ _CSS_JUGADOR_L1 = """
 /* Local / Empate / Visitante */
 [data-testid="stHorizontalBlock"]:has([class*="st-key-pick_"]) { flex-wrap: nowrap !important; gap: 8px !important; }
 [data-testid="stHorizontalBlock"]:has([class*="st-key-pick_"]) > [data-testid="stColumn"] { min-width: 0 !important; flex: 1 1 0 !important; width: auto !important; }
-[class*="st-key-pick_"] button { min-height: 54px; width: 100%; border-radius: 10px; padding: 6px 8px;
+[class*="st-key-pick_"] button { min-height: 44px; width: 100%; border-radius: 10px; padding: 6px 8px;
     background: #262625; border: 1px solid rgba(255,255,255,.12); box-shadow: none; color: #C9C7C2;
     transition: border-color .2s, background .2s, color .2s, box-shadow .2s; }
-[class*="st-key-pick_"] button p { font: 700 17px/1.05 var(--l1f) !important; text-transform: uppercase; letter-spacing: .3px;
+[class*="st-key-pick_"] button p { font: 600 16px/1.05 var(--l1f) !important; text-transform: uppercase; letter-spacing: .4px;
     margin: 0; white-space: normal; word-break: break-word; color: inherit !important; text-align: center; }
 [class*="st-key-pick_"] button:hover { background: #2E2E2B; border-color: #FF80E1; color: #FF80E1; transform: none; }
 [class*="st-key-pick_"] button[kind="primary"], [class*="st-key-pick_"] button[data-testid="stBaseButton-primary"] {
     background: #FF80E1 !important; border-color: #FF80E1 !important; color: #0E0E0E !important;
-    box-shadow: 0 0 22px rgba(255,128,225,.5); transform: none; animation: none; text-shadow: none; }
-[class*="st-key-pick_"] button[kind="primary"] p, [class*="st-key-pick_"] button[data-testid="stBaseButton-primary"] p { color: #0E0E0E !important; font-weight: 800 !important; }
+    box-shadow: 0 0 14px rgba(255,128,225,.35); transform: none; animation: none; text-shadow: none; }
+[class*="st-key-pick_"] button[kind="primary"] p, [class*="st-key-pick_"] button[data-testid="stBaseButton-primary"] p { color: #0E0E0E !important; font-weight: 700 !important; }
 
 /* Marcador exacto */
 [class*="st-key-mcard_"] [data-testid="stWidgetLabel"] p, [class*="st-key-mcard_"] [data-testid="stCaptionContainer"] {
@@ -4171,19 +4286,19 @@ _CSS_JUGADOR_L1 = """
 [class*="st-key-mcard_"] [data-baseweb="input"], [class*="st-key-mcard_"] [data-baseweb="base-input"] {
     background: #262625 !important; border-radius: 10px !important; border-color: rgba(255,255,255,.12) !important; }
 [class*="st-key-mcard_"] [data-baseweb="input"]:focus-within { border-color: #FF80E1 !important; box-shadow: 0 0 0 1px #FF80E1; }
-[class*="st-key-mcard_"] input { font: 800 24px/1 var(--l1f) !important; color: #fff !important; text-align: center; }
+[class*="st-key-mcard_"] input { font: 700 21px/1 var(--l1f) !important; color: #fff !important; text-align: center; }
 [class*="st-key-mcard_"] [data-testid="stNumberInputStepUp"], [class*="st-key-mcard_"] [data-testid="stNumberInputStepDown"] {
     background: #2E2E2B !important; color: #FF80E1 !important; }
-[class*="st-key-activar_"] button, [class*="st-key-resetear_"] button { min-height: 46px; border-radius: 10px;
+[class*="st-key-activar_"] button, [class*="st-key-resetear_"] button { min-height: 40px; border-radius: 10px;
     background: #262625; border: 1px solid rgba(255,255,255,.12); color: #E8E6E1; box-shadow: none; }
-[class*="st-key-activar_"] button p, [class*="st-key-resetear_"] button p { font: 800 20px/1 var(--l1f) !important; letter-spacing: .3px; margin: 0; color: inherit !important; }
+[class*="st-key-activar_"] button p, [class*="st-key-resetear_"] button p { font: 600 17px/1 var(--l1f) !important; letter-spacing: .3px; margin: 0; color: inherit !important; }
 [class*="st-key-activar_"] button:hover, [class*="st-key-resetear_"] button:hover:not(:disabled) { border-color: #FF80E1; color: #FF80E1; background: #2E2E2B; }
 [class*="st-key-resetear_"] button:disabled { opacity: .4; }
 
 /* Badges y avisos */
 .badge-1, .badge-x, .badge-2, .badge-ok, .badge-pts, .badge-sin, .badge-admin {
-    display: inline-flex; align-items: center; gap: 4px; font: 700 15px/1 var(--l1f); letter-spacing: .3px;
-    padding: 6px 12px; border-radius: 999px; margin: 2px 4px 2px 0; }
+    display: inline-flex; align-items: center; gap: 4px; font: 600 14px/1 var(--l1f); letter-spacing: .3px;
+    padding: 5px 11px; border-radius: 999px; margin: 2px 4px 2px 0; }
 .badge-1 { background: rgba(255,128,225,.16); color: #FF80E1; border: 1px solid rgba(255,128,225,.4); }
 .badge-x { background: rgba(255,255,255,.09); color: #E8E6E1; border: 1px solid rgba(255,255,255,.18); }
 .badge-2 { background: rgba(77,155,255,.15); color: #6DB0FF; border: 1px solid rgba(77,155,255,.4); }
