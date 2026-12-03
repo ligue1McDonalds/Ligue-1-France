@@ -3569,6 +3569,122 @@ with _l1_slot:
     st.markdown(_l1_tira_html(), unsafe_allow_html=True)
 
 
+# ══════════════════════════════════════════════════════════════════════════
+# TABLA DE POSICIONES (portada) — se calcula sola con los goles cargados en
+# la tabla `partidos` (3 pts victoria · 1 empate · 0 derrota). Desempate:
+# diferencia de gol, goles a favor y nombre.
+# ══════════════════════════════════════════════════════════════════════════
+_L1_CORTO = {
+    "psg": "PSG", "paris_fc": "Paris FC", "marseille": "OM", "brest": "Brest",
+    "lille": "LOSC", "nice": "OGC Nice", "lyon": "OL", "monaco": "AS Monaco",
+    "lens": "RC Lens", "toulouse": "Toulouse FC", "rennes": "Rennes",
+    "lorient": "FC Lorient", "le_mans": "Le Mans FC", "strasbourg": "Strasbourg",
+    "troyes": "Troyes", "auxerre": "AJ Auxerre", "angers": "Angers SCO",
+    "le_havre": "Havre AC",
+}
+# Línea de color que cierra cada zona (después de la posición N)
+_L1_LINEAS_TABLA = {3: "#7B2FF7", 5: "#FF6A00", 7: "#2FBF4A", 15: "#E5252A"}
+
+
+@st.cache_data(ttl=30, show_spinner=False)
+def _l1_tabla_posiciones():
+    """Clasificación [{slug, equipo, pj, g, e, p, gf, gc, dg, pts}] ordenada.
+    Incluye siempre los 18 clubes (aunque todavía no jugaron)."""
+    try:
+        filas = sb.table("partidos").select("*").execute().data or []
+    except Exception:
+        filas = []
+
+    t = {
+        s: {"slug": s, "equipo": _L1_CORTO.get(s, n), "pj": 0, "g": 0, "e": 0,
+            "p": 0, "gf": 0, "gc": 0}
+        for s, n in _L1_NOMBRES.items()
+    }
+    for p in filas:
+        gl, gv = p.get("goles_local"), p.get("goles_visitante")
+        if gl is None or gv is None:
+            continue  # partido todavía sin resultado
+        try:
+            gl, gv = int(gl), int(gv)
+        except (TypeError, ValueError):
+            continue
+        sl, sv = _l1_slug(p.get("equipo_local")), _l1_slug(p.get("equipo_visitante"))
+        if sl not in t or sv not in t:
+            continue
+        for s, a, b in ((sl, gl, gv), (sv, gv, gl)):
+            r = t[s]
+            r["pj"] += 1
+            r["gf"] += a
+            r["gc"] += b
+            if a > b:
+                r["g"] += 1
+            elif a == b:
+                r["e"] += 1
+            else:
+                r["p"] += 1
+    out = []
+    for r in t.values():
+        r["dg"] = r["gf"] - r["gc"]
+        r["pts"] = r["g"] * 3 + r["e"]
+        out.append(r)
+    out.sort(key=lambda r: (-r["pts"], -r["dg"], -r["gf"], r["equipo"]))
+    return out
+
+
+def _l1_tabla_html():
+    filas = []
+    for i, r in enumerate(_l1_tabla_posiciones(), start=1):
+        linea = _L1_LINEAS_TABLA.get(i)
+        estilo = f' style="box-shadow:inset 0 -2px 0 {linea};"' if linea else ""
+        filas.append(
+            f'<div class="l1-pos-row"{estilo}>'
+            f'<span class="l1-pos-n">{i}</span>'
+            f'<span class="l1-pos-club">{_escudo_html(r["equipo"] if r["slug"] not in _L1_NOMBRES else _L1_NOMBRES[r["slug"]], 28)}'
+            f'<b>{_html.escape(r["equipo"])}</b></span>'
+            f'<span class="l1-pos-pts">{r["pts"]}</span>'
+            f'<span class="l1-pos-j">{r["pj"]}</span>'
+            f'<span class="l1-pos-gnp">{r["g"]}-{r["e"]}-{r["p"]}</span>'
+            "</div>"
+        )
+    return (
+        '<div class="l1-pos">'
+        '<div class="l1-pos-top"><div class="l1-pos-title">LIGUE 1 MCDONALD\'S</div></div>'
+        '<div class="l1-pos-head"><span>#</span><span>Club</span>'
+        '<span class="r">Pts</span><span class="c">J.</span><span class="c">G-N-P</span></div>'
+        + "".join(filas) + "</div>"
+    )
+
+
+st.markdown(
+    """
+    <style>
+    .l1-pos { max-width: 330px; margin: 0 auto 22px auto; background: #1B1B1A;
+        font-family: 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif; color: #fff; }
+    .l1-pos-top { padding: 10px 10px 12px 10px; background: #1B1B1A; }
+    .l1-pos-title { background: #FF80E1; color: #0E0E0E; width: 80%; box-sizing: border-box;
+        padding: 11px 14px; font-weight: 800; font-size: 17px; line-height: 1; letter-spacing: .2px;
+        text-transform: uppercase; }
+    .l1-pos-head, .l1-pos-row { display: grid; align-items: center;
+        grid-template-columns: 34px 1fr 38px 40px 70px; padding: 0 12px 0 14px; box-sizing: border-box; }
+    .l1-pos-head { height: 34px; font-size: 13px; font-weight: 700; color: #8FA3AD; }
+    .l1-pos-head .r { text-align: right; padding-right: 2px; }
+    .l1-pos-head .c { text-align: center; }
+    .l1-pos-row { height: 37.5px; background: #262625; }
+    .l1-pos-row:nth-child(odd) { background: #21211F; }
+    .l1-pos-n { font-size: 13px; font-weight: 700; color: #8A8A88; }
+    .l1-pos-club { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .l1-pos-club b { font-weight: 700; font-size: 17px; color: #F7F7F6; white-space: nowrap;
+        overflow: hidden; text-overflow: ellipsis; }
+    .l1-pos-pts { text-align: right; font-weight: 800; font-size: 18px; color: #fff; padding-right: 2px; }
+    .l1-pos-j { text-align: center; font-weight: 700; font-size: 15px; color: #8FA3AD; }
+    .l1-pos-gnp { text-align: center; font-weight: 700; font-size: 15px; color: #8FA3AD; white-space: nowrap; }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+st.markdown(_l1_tabla_html(), unsafe_allow_html=True)
+
+
 _MESES_ES = {
     1: "Enero", 2: "Febrero", 3: "Marzo", 4: "Abril",
     5: "Mayo", 6: "Junio", 7: "Julio", 8: "Agosto",
