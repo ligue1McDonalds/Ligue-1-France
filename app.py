@@ -97,6 +97,7 @@ from io import BytesIO
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+import re
 import streamlit as st
 import streamlit.components.v1 as components
 from PIL import Image, ImageOps  # ya es dependencia de Streamlit, no hace falta instalar nada nuevo
@@ -4200,6 +4201,79 @@ def _l1_ranking_html(jid=None):
     )
 
 
+
+# ══════════════════════════════════════════════════════════════════════════
+# VIDEOS / HIGHLIGHTS — tercer desplegable (lado derecho en PC).
+# Para agregar videos, pegá más líneas en la lista de abajo:
+#   {"titulo": "Toulouse 2-0 PSG · Resumen", "url": "https://www.youtube.com/watch?v=XXXXXXXXXXX"}
+# - Si el link es de YouTube, la miniatura se arma sola.
+# - Si es de ligue1.com (u otra web), podés sumar "thumb": "https://...jpg" (opcional).
+# - "partido" es opcional (ej. "Fecha 13") y se muestra debajo del título.
+# Al tocar un video se abre en una pestaña nueva.
+# ══════════════════════════════════════════════════════════════════════════
+_L1_VIDEOS = [
+    # {"titulo": "Título del video", "url": "https://www.youtube.com/watch?v=...", "partido": "Fecha 13"},
+]
+_L1_VIDEOS_WEB = "https://ligue1.com/fr/videos"
+_L1_VIDEOS_YT = "https://www.youtube.com/results?search_query=Ligue+1+McDonald%27s+r%C3%A9sum%C3%A9+buts"
+
+
+def _l1_yt_id(url):
+    """Id de un link de YouTube (watch?v=, youtu.be/, shorts/, embed/) o None."""
+    m = re.search(r"(?:youtube\.com/(?:watch\?(?:.*&)?v=|shorts/|embed/|live/)|youtu\.be/)([A-Za-z0-9_-]{11})", str(url or ""))
+    return m.group(1) if m else None
+
+
+def _l1_videos_html():
+    e = lambda x: _html.escape(str(x or ""), quote=True)
+    play = (
+        '<svg viewBox="0 0 24 24" width="22" height="22" fill="#fff" aria-hidden="true">'
+        '<path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>'
+    )
+    filas = []
+    for v in _L1_VIDEOS:
+        url = str(v.get("url") or "").strip()
+        if not url.lower().startswith(("http://", "https://")):
+            continue
+        yt = _l1_yt_id(url)
+        thumb = v.get("thumb") or (f"https://i.ytimg.com/vi/{yt}/hqdefault.jpg" if yt else "")
+        fuente = "YOUTUBE" if yt else ("LIGUE1.COM" if "ligue1.com" in url.lower() else "WEB")
+        img = f'<img src="{e(thumb)}" alt="" loading="lazy">' if thumb else ""
+        sub = f'<span class="l1-vd-src">{fuente}</span>' + (f'<span class="l1-vd-par">{e(v.get("partido"))}</span>' if v.get("partido") else "")
+        filas.append(
+            f'<a class="l1-vd-row" href="{e(url)}" target="_blank" rel="noopener noreferrer">'
+            f'<span class="l1-vd-th">{img}<span class="l1-vd-play">{play}</span></span>'
+            f'<span class="l1-vd-tx"><b>{e(v.get("titulo") or "Video")}</b><span class="l1-vd-sub">{sub}</span></span></a>'
+        )
+    if not filas:
+        filas = [
+            f'<a class="l1-vd-row" href="{_L1_VIDEOS_WEB}" target="_blank" rel="noopener noreferrer">'
+            f'<span class="l1-vd-th"><span class="l1-vd-play">{play}</span></span>'
+            '<span class="l1-vd-tx"><b>Todos los goles y resúmenes de la Ligue 1</b>'
+            '<span class="l1-vd-sub"><span class="l1-vd-src">LIGUE1.COM</span></span></span></a>',
+            f'<a class="l1-vd-row" href="{_L1_VIDEOS_YT}" target="_blank" rel="noopener noreferrer">'
+            f'<span class="l1-vd-th"><span class="l1-vd-play">{play}</span></span>'
+            '<span class="l1-vd-tx"><b>Highlights de la fecha en YouTube</b>'
+            '<span class="l1-vd-sub"><span class="l1-vd-src">YOUTUBE</span></span></span></a>',
+        ]
+    chevron = (
+        '<svg class="l1-dd-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" '
+        'stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">'
+        '<polyline points="5 9 12 16 19 9"/></svg>'
+    )
+    return (
+        '<div class="l1-dd l1-dd-vd" id="videos" tabindex="0">'
+        f'<div class="l1-dd-btn"><span class="l1-dd-shine"></span><span class="l1-dd-lbl">VIDEOS</span>{chevron}</div>'
+        '<div class="l1-pos l1-vd">'
+        '<div class="l1-pos-top"><div class="l1-pos-title">HIGHLIGHTS</div></div>'
+        f'<div class="l1-vd-body">{"".join(filas)}</div>'
+        '<div class="l1-vd-pie">'
+        f'<a href="{_L1_VIDEOS_WEB}" target="_blank" rel="noopener noreferrer">LIGUE1.COM · VIDÉOS</a>'
+        f'<a href="{_L1_VIDEOS_YT}" target="_blank" rel="noopener noreferrer">YOUTUBE</a>'
+        "</div></div></div>"
+    )
+
+
 st.markdown(
     """
     <style>
@@ -4216,13 +4290,40 @@ st.markdown(
     .l1-rk-nota { padding: 11px 14px 13px; background: #1B1B1A; border-top: 1px solid rgba(255,255,255,.08);
         font: 700 14px/1.25 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif; color: #8FA3AD; }
     .l1-rk-nota b { color: #FF80E1; }
+    /* VIDEOS: tercera card, pegada al borde derecho en PC */
+    @media (min-width: 1100px) { .l1-dds .l1-dd-vd { margin-left: auto; } }
+    .l1-vd-body { max-height: 380px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #FF80E1 #1B1B1A; }
+    .l1-vd-row { display: flex; gap: 12px; align-items: center; padding: 10px 14px; text-decoration: none !important;
+        background: #21211F; transition: background .2s; }
+    .l1-vd-row:nth-child(even) { background: #262625; }
+    .l1-vd-row:hover { background: #2E2E2B; box-shadow: inset 3px 0 0 #FF80E1; }
+    .l1-vd-th { position: relative; flex: 0 0 104px; width: 104px; height: 58px; border-radius: 8px; overflow: hidden;
+        background: radial-gradient(circle at 20% 0%, rgba(255,128,225,.45), transparent 65%), #1B1B1A;
+        border: 1px solid rgba(255,255,255,.08); }
+    .l1-vd-th img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .l1-vd-play { position: absolute; inset: 0; display: grid; place-items: center; }
+    .l1-vd-play svg { width: 30px; height: 30px; padding: 6px; box-sizing: border-box; border-radius: 50%;
+        background: rgba(255,128,225,.92); fill: #0E0E0E; transition: transform .2s; }
+    .l1-vd-row:hover .l1-vd-play svg { transform: scale(1.14); }
+    .l1-vd-tx { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+    .l1-vd-tx b { font: 700 16px/1.1 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif; color: #F7F7F6;
+        display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .l1-vd-sub { display: flex; align-items: center; gap: 8px; }
+    .l1-vd-src { font: 800 12px/1 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif; letter-spacing: .5px;
+        padding: 3px 7px; border-radius: 999px; background: #FF80E1; color: #0E0E0E; }
+    .l1-vd-par { font: 700 14px/1 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif; color: #8FA3AD; }
+    .l1-vd-pie { display: flex; gap: 8px; padding: 10px 12px 12px; background: #1B1B1A; border-top: 1px solid rgba(255,255,255,.08); }
+    .l1-vd-pie a { flex: 1; text-align: center; padding: 9px 6px; border-radius: 8px; text-decoration: none !important;
+        border: 1px solid rgba(255,255,255,.14); color: #E8E6E1 !important;
+        font: 700 14px/1 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif; letter-spacing: .4px; transition: border-color .2s, color .2s; }
+    .l1-vd-pie a:hover { border-color: #FF80E1; color: #FF80E1 !important; }
     @media (max-width: 760px) { .l1-dds .l1-dd { width: 100%; } .l1-dds .l1-pos { max-width: 100%; } }
     </style>
     """,
     unsafe_allow_html=True,
 )
 st.markdown(
-    '<div class="l1-dds">' + _l1_tabla_html() + _l1_ranking_html(st.session_state.jugador_id) + "</div>",
+    '<div class="l1-dds">' + _l1_tabla_html() + _l1_ranking_html(st.session_state.jugador_id) + _l1_videos_html() + "</div>",
     unsafe_allow_html=True,
 )
 
