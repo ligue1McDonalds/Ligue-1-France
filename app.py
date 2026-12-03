@@ -2511,6 +2511,7 @@ st.markdown(
     [class*="st-key-l1_nav"] { width: auto !important; flex: 0 0 auto !important; }
     .st-key-l1_nav_cal { margin-left: 40px !important; }
     .st-key-l1_nav_fact { margin-left: 34px !important; }
+    .st-key-l1_nav_rank { margin-left: 34px !important; }
 
     /* Logo alineado con el menú: todos los ítems de la izquierda comparten la
        misma altura y se centran verticalmente en la barra. */
@@ -2672,9 +2673,12 @@ st.markdown(
         .l1-m:hover .l1-card { transform: translateX(-50%) translateY(0) scale(1); }
     }
 
-    @media (max-width: 760px) {
+    @media (max-width: 940px) {
         .l1-nav, [class*="st-key-l1_nav"] { display: none; }
         .st-key-l1_menu_movil { display: block !important; }
+    }
+
+    @media (max-width: 760px) {
         .st-key-l1_header { padding: 0 14px 0 14px; }
         [class*="st-key-l1_b1"], [class*="st-key-l1_b2"] { width: 72px !important; flex: 0 0 72px !important; }
         [class*="st-key-l1_b1"] { margin-right: 10px; }
@@ -3918,6 +3922,25 @@ def _l1_dialogo_calendario():
     st.markdown("".join(html_dias), unsafe_allow_html=True)
 
 
+def _l1_ir_a_ranking():
+    """Lleva la pantalla hasta el desplegable RANKING y lo abre."""
+    components.html(
+        """
+        <script>
+        setTimeout(function () {
+            const doc = window.parent.document;
+            const el = doc.getElementById('ranking');
+            if (el) {
+                el.scrollIntoView({behavior: 'smooth', block: 'center'});
+                setTimeout(function () { try { el.focus({preventScroll: true}); } catch (e) {} }, 350);
+            }
+        }, 400);
+        </script>
+        """,
+        height=0,
+    )
+
+
 def _l1_ir_a_boleta():
     """Lleva la pantalla hasta el título BOLETA DIGITAL."""
     components.html(
@@ -3939,6 +3962,7 @@ with _l1_slot:
             if st.button("CALENDAR", key="l1_nav_cal"):
                 _l1_dialogo_calendario()
             _ir_boleta = st.button("FACTURE NUMÉRIQUE", key="l1_nav_fact")
+            _ir_rank = st.button("RANKING", key="l1_nav_rank")
 
         if st.session_state.es_admin:
             if st.button("SALIR", key="l1_b1_salir"):
@@ -3959,12 +3983,18 @@ with _l1_slot:
 
         # Menú de 3 puntitos: solo se ve en el celular (en PC está CALENDAR / FACTURE en la barra).
         _ir_boleta_m = False
+        _ir_rank_m = False
         with st.container(key="l1_menu_movil"):
             with st.popover("⋮"):
                 if st.button("CALENDAR", key="l1_mnav_cal"):
                     _l1_dialogo_calendario()
                 if st.button("FACTURE NUMÉRIQUE", key="l1_mnav_fact"):
                     _ir_boleta_m = True
+                if st.button("RANKING", key="l1_mnav_rank"):
+                    _ir_rank_m = True
+
+    if _ir_rank or _ir_rank_m:
+        _l1_ir_a_ranking()
 
     if _ir_boleta or _ir_boleta_m:
         if sesion_activa:
@@ -4118,7 +4148,83 @@ st.markdown(
     """,
     unsafe_allow_html=True,
 )
-st.markdown(_l1_tabla_html(), unsafe_allow_html=True)
+
+@st.cache_data(ttl=20, show_spinner=False)
+def _l1_ranking_html(jid=None):
+    """Desplegable con el ranking de posiciones de los participantes.
+    1 punto por acertar el signo · 3 puntos en total por el resultado exacto."""
+    try:
+        jugadores = _traer_todo("jugadores", "id, nombre, pagado, activo")
+        filas = _traer_todo("pronosticos", "jugador_id, partido_id, puntos")
+        rk = _calcular_ranking(jugadores, filas)
+        hab = [j for j in jugadores if j.get("pagado") and j.get("activo", True)]
+        hab.sort(key=lambda j: (-rk["stats"].get(j["id"], {}).get("puntos", 0), (j.get("nombre") or "").lower()))
+    except Exception:
+        hab, rk = [], {"stats": {}, "posicion": {}}
+
+    filas_html = []
+    for j in hab:
+        st_j = rk["stats"].get(j["id"], {})
+        pos = rk["posicion"].get(j["id"], "-")
+        yo = " l1-rk-yo" if jid is not None and j["id"] == jid else ""
+        top = " l1-rk-top" if isinstance(pos, int) and pos <= 3 else ""
+        filas_html.append(
+            f'<div class="l1-pos-row{yo}">'
+            f'<span class="l1-pos-n{top}">{pos}</span>'
+            f'<span class="l1-pos-club"><b>{_html.escape(j.get("nombre") or "")}</b></span>'
+            f'<span class="l1-pos-pts">{st_j.get("puntos", 0)}</span>'
+            f'<span class="l1-pos-j">{st_j.get("exactos", 0)}</span>'
+            f'<span class="l1-pos-j">{st_j.get("signos", 0)}</span>'
+            "</div>"
+        )
+    if not filas_html:
+        filas_html = ['<div class="l1-pos-row"><span></span><span class="l1-pos-club"><b>Todavía no hay participantes</b></span></div>']
+
+    chevron = (
+        '<svg class="l1-dd-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" '
+        'stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">'
+        '<polyline points="5 9 12 16 19 9"/></svg>'
+    )
+    return (
+        '<div class="l1-dd l1-dd-rk" id="ranking" tabindex="0">'
+        f'<div class="l1-dd-btn"><span class="l1-dd-shine"></span><span class="l1-dd-lbl">RANKING</span>{chevron}</div>'
+        '<div class="l1-pos l1-rk">'
+        '<div class="l1-pos-top"><div class="l1-pos-title">RANKING DE PARTICIPANTES</div></div>'
+        '<div class="l1-pos-head"><span>#</span><span>Participante</span>'
+        '<span class="r">Pts</span><span class="c" title="Resultado exacto (3 pts)">3P</span>'
+        '<span class="c" title="Solo signo (1 pt)">1P</span></div>'
+        f'<div class="l1-rk-body">{"".join(filas_html)}</div>'
+        '<div class="l1-rk-nota"><b>1 punto</b> si acertás el signo (Local / Empate / Visitante). '
+        '<b>3 puntos en total</b> si acertás el resultado exacto.</div>'
+        "</div></div>"
+    )
+
+
+st.markdown(
+    """
+    <style>
+    .l1-dds { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
+    .l1-dds .l1-dd { margin: 0; }
+    .l1-dd-lbl { position: relative; z-index: 2; margin-right: 10px; color: #fff;
+        font: 700 20px/1 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif; letter-spacing: .6px; }
+    .l1-rk .l1-pos-head, .l1-rk .l1-pos-row { grid-template-columns: 34px 1fr 42px 34px 34px; }
+    .l1-rk-body { max-height: 380px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #FF80E1 #1B1B1A; }
+    .l1-rk-body .l1-pos-row:nth-child(odd) { background: #21211F; }
+    .l1-rk-body .l1-pos-row:nth-child(even) { background: #262625; }
+    .l1-rk .l1-pos-row.l1-rk-yo { background: rgba(255,128,225,.16) !important; box-shadow: inset 3px 0 0 #FF80E1; }
+    .l1-pos-n.l1-rk-top { color: #FF80E1; font-weight: 800; }
+    .l1-rk-nota { padding: 11px 14px 13px; background: #1B1B1A; border-top: 1px solid rgba(255,255,255,.08);
+        font: 700 14px/1.25 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif; color: #8FA3AD; }
+    .l1-rk-nota b { color: #FF80E1; }
+    @media (max-width: 760px) { .l1-dds .l1-dd { width: 100%; } .l1-dds .l1-pos { max-width: 100%; } }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+st.markdown(
+    '<div class="l1-dds">' + _l1_tabla_html() + _l1_ranking_html(st.session_state.jugador_id) + "</div>",
+    unsafe_allow_html=True,
+)
 
 
 _MESES_ES = {
@@ -4161,10 +4267,6 @@ if st.session_state._recien_logueado:
 st.markdown('<div id="facture"></div>', unsafe_allow_html=True)
 
 if not sesion_activa:
-    st.info(
-        "🔒 Iniciá sesión con LOGIN, creá tu cuenta con PASS, o entrá como Admin desde LOGIN "
-        "para acceder a la Boleta Digital."
-    )
     st.stop()
 
 
