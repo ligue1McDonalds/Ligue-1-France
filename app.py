@@ -2341,6 +2341,29 @@ def _l1_partidos_tira():
     return list(grupos.items())
 
 
+# Pictogramas vectoriales (SVG de trazo, heredan el color con currentColor)
+_L1_ICONOS = {
+    "cal": '<rect x="3" y="5" width="18" height="16" rx="4"/><path d="M3 10h18M8 3v4M16 3v4"/>'
+           '<circle cx="8.5" cy="14.5" r=".9" fill="currentColor"/><circle cx="12" cy="14.5" r=".9" fill="currentColor"/>'
+           '<circle cx="15.5" cy="14.5" r=".9" fill="currentColor"/><circle cx="8.5" cy="17.8" r=".9" fill="currentColor"/>'
+           '<circle cx="12" cy="17.8" r=".9" fill="currentColor"/>',
+    "estadio": '<path d="M3 9c0-2 4-3.5 9-3.5s9 1.5 9 3.5v6c0 2-4 3.5-9 3.5S3 17 3 15z"/>'
+               '<path d="M3 9c0 2 4 3.5 9 3.5S21 11 21 9"/><path d="M8 13v4.8M12 13.4v5M16 13v4.8"/>',
+    "reloj": '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
+    "balon": '<circle cx="12" cy="12" r="9"/><path d="M12 8.5l3.3 2.4-1.3 3.9h-4l-1.3-3.9z"/>'
+             '<path d="M12 8.5V3.6M15.3 10.9l4.6-1.5M14 14.8l2.9 4M10 14.8l-2.9 4M8.7 10.9L4.1 9.4"/>',
+    "pito": '<path d="M3 11a5 5 0 015-5h8a5 5 0 010 10h-3l-2 3-1.5-3H8a5 5 0 01-5-5z"/><circle cx="16" cy="10.5" r="1.3"/>',
+}
+
+
+def _l1_ico(nombre, px=18):
+    return (
+        f'<svg class="l1-ico" viewBox="0 0 24 24" width="{px}" height="{px}" fill="none" '
+        'stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" '
+        f'aria-hidden="true">{_L1_ICONOS[nombre]}</svg>'
+    )
+
+
 # Nombres cortos de los clubes (card de la tira y tabla de posiciones)
 _L1_CORTO = {
     "psg": "PSG", "paris_fc": "Paris FC", "marseille": "OM", "brest": "Brest",
@@ -2385,13 +2408,13 @@ def _l1_tira_html():
         estadio = extra.get("estadio") or _L1_ESTADIOS.get(_l1_slug(local) or "", "")
         if extra.get("jugado") and extra.get("gl") is not None:
             centro = f'<div class="l1-c-score">{e(str(extra["gl"]))}<i>-</i>{e(str(extra["gv"]))}</div>' \
-                     '<div class="l1-c-estado">FULL TIME</div>'
+                     f'<div class="l1-c-estado">{_l1_ico("pito", 13)}FULL TIME</div>'
         elif extra.get("jugado"):
             centro = f'<div class="l1-c-score">{e(str(extra.get("hora", "")))}</div>' \
-                     '<div class="l1-c-estado">FULL TIME</div>'
+                     f'<div class="l1-c-estado">{_l1_ico("pito", 13)}FULL TIME</div>'
         else:
             centro = f'<div class="l1-c-score">{e(str(extra.get("hora", "TBC")))}</div>' \
-                     '<div class="l1-c-estado">KICK-OFF · HORA ARG</div>'
+                     f'<div class="l1-c-estado">{_l1_ico("reloj", 13)}KICK-OFF · HORA ARG</div>'
         fecha = f'MATCHDAY {extra["fecha"]}' if extra.get("fecha") else "LIGUE 1"
         return (
             '<div class="l1-card">'
@@ -2402,8 +2425,8 @@ def _l1_tira_html():
             f'<div class="l1-c-eq">{_escudo_html(visitante, 64)}<b>{e(_L1_CORTO.get(_l1_slug(visitante) or "", str(visitante)))}</b></div>'
             "</div>"
             '<div class="l1-c-pie">'
-            f'<span>📅 {e(str(extra.get("dia", "")))}</span>'
-            + (f'<span>🏟️ {e(estadio)}</span>' if estadio else "")
+            f'<span>{_l1_ico("cal", 20)}{e(str(extra.get("dia", "")))}</span>'
+            + (f'<span>{_l1_ico("estadio", 20)}{e(estadio)}</span>' if estadio else "")
             + "</div></div>"
         )
 
@@ -2477,21 +2500,51 @@ st.markdown(
     .st-key-l1_left > div { width: auto !important; min-width: 0; flex: 0 0 auto; }
     [class*="st-key-l1_nav"] { width: auto !important; flex: 0 0 auto !important; }
     .st-key-l1_nav_cal { margin-left: 31px; }
-    .st-key-l1_nav_fact { margin-left: 36px; }
+    .st-key-l1_nav_fact { margin-left: 26px; }
     [class*="st-key-l1_nav"] button, [class*="st-key-l1_nav"] button:hover,
     [class*="st-key-l1_nav"] button:focus, [class*="st-key-l1_nav"] button:active {
         background: transparent !important; border: 0 !important; box-shadow: none !important;
         padding: 0 !important; min-height: 0 !important; width: auto !important; color: #fff !important;
     }
-    [class*="st-key-l1_nav"] button p {
+    [class*="st-key-l1_nav"] button, [class*="st-key-l1_nav"] button * {
         font: 700 22.7px/1 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif !important;
-        color: #fff !important; white-space: nowrap; display: inline-flex; align-items: center;
+        letter-spacing: 0 !important; color: #fff !important;
     }
-    [class*="st-key-l1_nav"] button:hover p { color: #FF80E1 !important; }
-    .st-key-l1_nav_cal button p::before {
+    [class*="st-key-l1_nav"] button p {
+        margin: 0 !important; white-space: nowrap; display: inline-flex; align-items: center; height: 24px;
+    }
+    [class*="st-key-l1_nav"] button:hover p, [class*="st-key-l1_nav"] button:hover p * { color: #FF80E1 !important; }
+    /* Cuadradito rosa: siempre en CALENDAR (activo) y en cualquier ítem al pasar el mouse.
+       El espacio está reservado en todos, así los textos quedan alineados. */
+    [class*="st-key-l1_nav"] button p::before {
         content: ""; display: inline-block; width: 6px; height: 8px; background: #FF80E1;
-        transform: skewX(-18deg); margin-right: 10px;
+        transform: skewX(-18deg); margin-right: 10px; opacity: 0; transition: opacity .15s;
     }
+    [class*="st-key-l1_nav"] button:hover p::before, .st-key-l1_nav_cal button p::before { opacity: 1; }
+
+    /* Menú de 3 puntitos (solo celular) */
+    .st-key-l1_menu_movil { display: none; flex: 0 0 auto !important; margin-left: 8px; }
+    .st-key-l1_menu_movil button, .st-key-l1_menu_movil button:hover, .st-key-l1_menu_movil button:focus {
+        background: transparent !important; border: 0 !important; box-shadow: none !important;
+        padding: 0 6px !important; min-height: 0 !important; color: #fff !important;
+    }
+    .st-key-l1_menu_movil button p { font: 800 30px/1 'Sofia Sans Extra Condensed', sans-serif !important; color: #fff !important; margin: 0; }
+    .st-key-l1_menu_movil button svg, .st-key-l1_menu_movil [data-testid="stPopoverButton"] > div:last-child { display: none !important; }
+    .st-key-l1_menu_movil button:hover p { color: #FF80E1 !important; }
+    [class*="st-key-l1_mnav"] button, [class*="st-key-l1_mnav"] button:hover, [class*="st-key-l1_mnav"] button:focus {
+        background: transparent !important; border: 0 !important; box-shadow: none !important;
+        justify-content: flex-start !important; padding: 8px 4px !important;
+    }
+    [class*="st-key-l1_mnav"] button p {
+        font: 700 22px/1 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif !important; color: #fff !important;
+        display: inline-flex; align-items: center; margin: 0;
+    }
+    [class*="st-key-l1_mnav"] button p::before {
+        content: ""; display: inline-block; width: 6px; height: 8px; background: #FF80E1;
+        transform: skewX(-18deg); margin-right: 10px; opacity: 0; transition: opacity .15s;
+    }
+    [class*="st-key-l1_mnav"] button:hover p::before, .st-key-l1_mnav_cal button p::before { opacity: 1; }
+    [class*="st-key-l1_mnav"] button:hover p { color: #FF80E1 !important; }
 
     /* Botones LOGIN / PASS: paralelogramo relleno + gemelo con borde */
     [class*="st-key-l1_b1"], [class*="st-key-l1_b2"] { width: 137px !important; flex: 0 0 137px !important; }
@@ -2559,7 +2612,7 @@ st.markdown(
     .l1-c-mid { text-align: center; }
     .l1-c-score { font-weight: 800; font-size: 42px; line-height: 1; letter-spacing: -1.5px; white-space: nowrap; }
     .l1-c-score i { font-style: normal; color: #FF80E1; margin: 0 4px; }
-    .l1-c-estado { margin-top: 6px; font-weight: 700; font-size: 12px; color: #8FA3AD; letter-spacing: .5px; white-space: nowrap; }
+    .l1-c-estado { display: flex; align-items: center; justify-content: center; gap: 5px; margin-top: 6px; font-weight: 700; font-size: 12px; color: #8FA3AD; letter-spacing: .5px; white-space: nowrap; }
     .l1-c-pie { display: flex; flex-direction: column; gap: 4px; align-items: center; padding: 12px 16px 16px;
         border-top: 1px solid rgba(255,255,255,.1); font-weight: 700; font-size: 15px; color: #C9C7C2; text-align: center; }
     .l1-esc { flex: 0 0 26px; width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; }
@@ -2572,6 +2625,7 @@ st.markdown(
 
     @media (max-width: 760px) {
         .l1-nav, [class*="st-key-l1_nav"] { display: none; }
+        .st-key-l1_menu_movil { display: block !important; }
         .st-key-l1_header { padding: 0 14px 0 14px; }
         [class*="st-key-l1_b1"], [class*="st-key-l1_b2"] { width: 72px !important; flex: 0 0 72px !important; }
         [class*="st-key-l1_b1"] { margin-right: 10px; }
@@ -3559,7 +3613,75 @@ def _l1_calendario_filas():
         return []
 
 
-@st.dialog("Calendario · Ligue 1 2026/27", width="large")
+st.markdown(
+    """
+    <style>
+    .l1-ico { display: inline-block; vertical-align: middle; color: #FF80E1; flex: 0 0 auto; }
+    .l1-c-pie span { display: flex; align-items: center; gap: 8px; }
+    .l1-card .l1-crest { filter: drop-shadow(0 0 9px rgba(255,255,255,.22)) drop-shadow(0 5px 10px rgba(0,0,0,.55)); }
+
+    /* ── Calendario (diálogo) ── */
+    div[role="dialog"]:has(.cal-hero) { background: #121211 !important; border: 1px solid rgba(255,128,225,.28); }
+    .cal-hero { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: space-between;
+        gap: 14px; padding: 20px 22px; margin: 4px 0 6px; border-radius: 16px; color: #fff;
+        background: radial-gradient(circle at 0% 0%, rgba(255,128,225,.38), transparent 58%), #1B1B1A;
+        border: 1px solid rgba(255,255,255,.08);
+        font-family: 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif; }
+    .cal-hero-l { display: flex; align-items: center; gap: 16px; min-width: 0; }
+    .cal-hero-ico { display: grid; place-items: center; width: 58px; height: 58px; border-radius: 16px; flex: 0 0 auto;
+        background: rgba(255,128,225,.14); border: 1px solid rgba(255,128,225,.5); box-shadow: 0 0 22px rgba(255,128,225,.3); }
+    .cal-hero small { display: block; font-weight: 700; font-size: 14px; letter-spacing: .6px; color: #A9A7A2; }
+    .cal-hero h3 { margin: 2px 0 0; padding: 0; font-weight: 800; font-size: 38px; line-height: 1; letter-spacing: .3px; color: #fff; }
+    .cal-hero h3 em { font-style: normal; color: #FF80E1; }
+    .cal-hero-r { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; flex: 0 0 auto; }
+    .cal-pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px;
+        background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); font-weight: 700; font-size: 14px; color: #E8E6E1; }
+    div[class*="st-key-cal_prev"] button, div[class*="st-key-cal_next"] button { border-radius: 12px; font-weight: 800; }
+
+    .cal-dia { display: flex; align-items: center; gap: 10px; margin: 20px 0 12px; color: #fff;
+        font: 800 21px/1 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif; letter-spacing: .4px; }
+    .cal-dia::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, rgba(255,128,225,.5), transparent); }
+    .cal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 14px; }
+    .cal-card { background: #1B1B1A; border: 1px solid rgba(255,255,255,.08); border-radius: 16px; overflow: hidden; color: #fff;
+        font-family: 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif;
+        transition: transform .25s, border-color .25s, box-shadow .25s; }
+    .cal-card:hover { transform: translateY(-4px); border-color: rgba(255,128,225,.65);
+        box-shadow: 0 16px 36px rgba(0,0,0,.55), 0 0 24px rgba(255,128,225,.22); }
+    .cal-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px;
+        background: #262625; font-weight: 700; font-size: 14px; color: #C9C7C2; }
+    .cal-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border-radius: 999px;
+        background: #FF80E1; color: #0E0E0E; font-weight: 800; font-size: 13px; letter-spacing: .3px; }
+    .cal-chip .l1-ico { color: inherit; }
+    .cal-chip.pend { background: rgba(255,255,255,.12); color: #fff; }
+    .cal-body { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 6px; padding: 20px 10px 14px; }
+    .cal-eq { display: flex; flex-direction: column; align-items: center; gap: 9px; text-align: center; min-width: 0; }
+    .cal-eq b { font-weight: 700; font-size: 18px; line-height: 1.05; }
+    .cal-eq.perd b { opacity: .55; }
+    .cal-eq .l1-crest { filter: drop-shadow(0 0 10px rgba(255,255,255,.24)) drop-shadow(0 6px 10px rgba(0,0,0,.55));
+        transition: transform .3s, filter .3s; }
+    .cal-card:hover .cal-eq .l1-crest { transform: scale(1.12);
+        filter: drop-shadow(0 0 16px rgba(255,128,225,.7)) drop-shadow(0 6px 10px rgba(0,0,0,.55)); }
+    .cal-score { font-weight: 800; font-size: 42px; line-height: 1; letter-spacing: -1.5px; white-space: nowrap; text-align: center; }
+    .cal-score i { font-style: normal; color: #FF80E1; margin: 0 4px; }
+    .cal-score.hora { font-size: 30px; }
+    .cal-pie { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 11px 14px 14px;
+        border-top: 1px solid rgba(255,255,255,.08); font-weight: 700; font-size: 15px; color: #C9C7C2; text-align: center; min-height: 20px; }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
+
+def _cal_mover(delta, fechas):
+    try:
+        i = fechas.index(st.session_state.cal_jornada) + delta
+    except ValueError:
+        return
+    if 0 <= i < len(fechas):
+        st.session_state.cal_jornada = fechas[i]
+
+
+@st.dialog("Calendario", width="large")
 def _l1_dialogo_calendario():
     filas = _l1_calendario_filas()
     por_fecha = {}
@@ -3573,10 +3695,22 @@ def _l1_dialogo_calendario():
         return
     fechas = sorted(por_fecha)
     vigente = _l1_fecha_vigente(por_fecha)
-    fecha = st.selectbox(
-        "Jornada", fechas, index=fechas.index(vigente),
-        format_func=lambda f: f"Jornada {f}", key="cal_jornada",
-    )
+    if st.session_state.get("cal_jornada") not in fechas:
+        st.session_state["cal_jornada"] = vigente
+
+    hero = st.empty()  # se completa abajo, cuando ya se sabe qué jornada se eligió
+    c_prev, c_sel, c_next = st.columns([1, 5, 1], vertical_alignment="bottom")
+    with c_prev:
+        st.button("‹", key="cal_prev", use_container_width=True,
+                  on_click=_cal_mover, args=(-1, fechas),
+                  disabled=st.session_state.cal_jornada == fechas[0])
+    with c_sel:
+        fecha = st.selectbox("Jornada", fechas, format_func=lambda f: f"Jornada {f}", key="cal_jornada")
+    with c_next:
+        st.button("›", key="cal_next", use_container_width=True,
+                  on_click=_cal_mover, args=(1, fechas),
+                  disabled=st.session_state.cal_jornada == fechas[-1])
+
     partidos = sorted(
         por_fecha[fecha],
         key=lambda p: (
@@ -3585,34 +3719,67 @@ def _l1_dialogo_calendario():
             str(p.get("equipo_local")),
         ),
     )
-    ultimo_dia = None
+    jugados = sum(1 for p in partidos if p.get("goles_local") is not None and p.get("goles_visitante") is not None)
+    e = _html.escape
+    hero.markdown(
+        '<div class="cal-hero">'
+        f'<div class="cal-hero-l"><div class="cal-hero-ico">{_l1_ico("cal", 30)}</div>'
+        f'<div><small>LIGUE 1 McDONALD’S · 2026/27</small><h3>JORNADA <em>{fecha}</em></h3></div></div>'
+        '<div class="cal-hero-r">'
+        f'<span class="cal-pill">{_l1_ico("balon", 15)}{len(partidos)} partidos</span>'
+        f'<span class="cal-pill">{_l1_ico("pito", 15)}{jugados} jugados</span>'
+        "</div></div>",
+        unsafe_allow_html=True,
+    )
+
+    def _corto(n):
+        return _L1_CORTO.get(_l1_slug(n) or "", str(n))
+
+    html_dias, grupo, ultimo_dia, primero = [], [], None, True
     for p in partidos:
         d = _parsear_fecha(p.get("fecha_partido"))
-        if d != ultimo_dia:
-            ultimo_dia = d
-            if d:
-                st.markdown(f"**{_L1_DIAS[d.weekday()]} {d.day} {_L1_MESES[d.month - 1]}**")
+        if d != ultimo_dia and not primero:
+            html_dias.append(f'<div class="cal-grid">{"".join(grupo)}</div>')
+            grupo = []
+        if d != ultimo_dia or primero:
+            dia_txt = f"{_L1_DIAS[d.weekday()]} {d.day} {_L1_MESES[d.month - 1]}" if d else "DATE TBC"
+            html_dias.append(f'<div class="cal-dia">{_l1_ico("cal", 22)}{e(dia_txt)}</div>')
+        ultimo_dia, primero = d, False
+
         h = _parsear_hora(p.get("hora"))
-        if p.get("goles_local") is not None and p.get("goles_visitante") is not None:
-            centro = f"{p['goles_local']} - {p['goles_visitante']}"
+        hora_txt = _l1_hora_12(h) if h else "TBC"
+        gl, gv = p.get("goles_local"), p.get("goles_visitante")
+        jugado = gl is not None and gv is not None
+        estadio = str(p.get("estadio") or "").strip() or _L1_ESTADIOS.get(_l1_slug(p["equipo_local"]) or "", "")
+        dia_corto = f"{_L1_DIAS[d.weekday()]} {d.day} {_L1_MESES[d.month - 1][:3]}" if d else "TBC"
+        if jugado:
+            chip = f'<span class="cal-chip">{_l1_ico("pito", 14)}FULL TIME</span>'
+            centro = f'<div class="cal-score">{e(str(gl))}<i>-</i>{e(str(gv))}</div>'
+            try:
+                gan = 1 if int(gl) > int(gv) else 2 if int(gv) > int(gl) else 0
+            except (TypeError, ValueError):
+                gan = 0
         else:
-            centro = _l1_hora_12(h) if h else "TBC"
-        estadio = f" · {_html.escape(str(p['estadio']))}" if p.get("estadio") else ""
-
-        def _cal_esc(nombre):
-            return _escudo_html(nombre, 32)
-
-        st.markdown(
-            '<div style="display:flex;align-items:center;gap:10px;padding:6px 0;">'
-            f'<div style="flex:1 1 0;display:flex;align-items:center;justify-content:flex-end;gap:8px;text-align:right;">'
-            f'<span>{_html.escape(str(p["equipo_local"]))}</span>{_cal_esc(p["equipo_local"])}</div>'
-            f'<div style="flex:0 0 78px;text-align:center;font-weight:700;">{_html.escape(str(centro))}</div>'
-            f'<div style="flex:1 1 0;display:flex;align-items:center;justify-content:flex-start;gap:8px;">'
-            f'{_cal_esc(p["equipo_visitante"])}<span>{_html.escape(str(p["equipo_visitante"]))}</span></div>'
+            chip = f'<span class="cal-chip pend">{_l1_ico("reloj", 14)}KICK-OFF · ARG</span>'
+            centro = f'<div class="cal-score hora">{e(hora_txt)}</div>'
+            gan = 0
+        perd_l = " perd" if gan == 2 else ""
+        perd_v = " perd" if gan == 1 else ""
+        pie = (f'{_l1_ico("estadio", 18)}{e(estadio)}' if estadio else f'{_l1_ico("estadio", 18)}Estadio a confirmar')
+        grupo.append(
+            '<div class="cal-card">'
+            f'<div class="cal-top">{chip}<span>{e(dia_corto)}</span></div>'
+            '<div class="cal-body">'
+            f'<div class="cal-eq{perd_l}">{_escudo_html(p["equipo_local"], 64)}<b>{e(_corto(p["equipo_local"]))}</b></div>'
+            f'{centro}'
+            f'<div class="cal-eq{perd_v}">{_escudo_html(p["equipo_visitante"], 64)}<b>{e(_corto(p["equipo_visitante"]))}</b></div>'
             "</div>"
-            + (f'<div style="text-align:center;opacity:.6;font-size:.75rem;margin-top:-4px;">{estadio.lstrip(" · ")}</div>' if estadio else ""),
-            unsafe_allow_html=True,
+            f'<div class="cal-pie">{pie}</div>'
+            "</div>"
         )
+    if grupo:
+        html_dias.append(f'<div class="cal-grid">{"".join(grupo)}</div>')
+    st.markdown("".join(html_dias), unsafe_allow_html=True)
 
 
 def _l1_ir_a_boleta():
@@ -3654,7 +3821,16 @@ with _l1_slot:
             if st.button("PASS", key="l1_b2_pass"):
                 _l1_dialogo_pass()
 
-    if _ir_boleta:
+        # Menú de 3 puntitos: solo se ve en el celular (en PC está CALENDAR / FACTURE en la barra).
+        _ir_boleta_m = False
+        with st.container(key="l1_menu_movil"):
+            with st.popover("⋮"):
+                if st.button("CALENDAR", key="l1_mnav_cal"):
+                    _l1_dialogo_calendario()
+                if st.button("FACTURE NUMÉRIQUE", key="l1_mnav_fact"):
+                    _ir_boleta_m = True
+
+    if _ir_boleta or _ir_boleta_m:
         if sesion_activa:
             _l1_ir_a_boleta()
         else:
