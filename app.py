@@ -2509,14 +2509,14 @@ st.markdown(
         align-items: center; gap: 0 !important; }
     .st-key-l1_left > div { width: auto !important; min-width: 0; flex: 0 0 auto; }
     [class*="st-key-l1_nav"] { width: auto !important; flex: 0 0 auto !important; }
-    .st-key-l1_nav_cal { margin-left: 31px; }
-    .st-key-l1_nav_fact { margin-left: 26px; }
+    .st-key-l1_nav_cal { margin-left: 40px !important; }
+    .st-key-l1_nav_fact { margin-left: 34px !important; }
 
     /* Logo alineado con el menú: todos los ítems de la izquierda comparten la
        misma altura y se centran verticalmente en la barra. */
     .st-key-l1_left { align-items: center !important; align-self: center; }
     .st-key-l1_left > * { display: flex !important; align-items: center !important; height: 40px !important;
-        margin: 0 !important; padding: 0 !important; }
+        margin-top: 0 !important; margin-bottom: 0 !important; padding-top: 0 !important; padding-bottom: 0 !important; }
     .st-key-l1_left [data-testid="stMarkdown"], .st-key-l1_left [data-testid="stMarkdownContainer"] {
         display: flex; align-items: center; height: 40px; margin: 0 !important; padding: 0 !important; }
     /* El bloque del logo tiene ancho propio fijo: el menú nunca se le encima. */
