@@ -3646,19 +3646,50 @@ def _l1_tabla_html():
             f'<span class="l1-pos-gnp">{r["g"]}-{r["e"]}-{r["p"]}</span>'
             "</div>"
         )
+    chevron = (
+        '<svg class="l1-dd-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" '
+        'stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">'
+        '<polyline points="5 9 12 16 19 9"/></svg>'
+    )
     return (
+        '<div class="l1-dd" tabindex="0">'
+        f'<div class="l1-dd-btn"><span class="l1-dd-shine"></span>{chevron}</div>'
         '<div class="l1-pos">'
         '<div class="l1-pos-top"><div class="l1-pos-title">LIGUE 1 MCDONALD\'S</div></div>'
         '<div class="l1-pos-head"><span>#</span><span>Club</span>'
         '<span class="r">Pts</span><span class="c">J.</span><span class="c">G-N-P</span></div>'
-        + "".join(filas) + "</div>"
+        + "".join(filas) + "</div></div>"
     )
 
 
 st.markdown(
     """
     <style>
-    .l1-pos { max-width: 330px; margin: 0 auto 22px auto; background: #1B1B1A;
+    /* Desplegable: recuadro blur con flecha; al pasar el mouse (o tocar) se
+       pone rosa, destella y despliega la tabla. Alineado a la izquierda. */
+    .l1-dd { position: relative; width: 330px; max-width: 100%; margin: 0 auto 0 0;
+        outline: none; z-index: 40; }
+    .l1-dd-btn { position: relative; overflow: hidden; height: 46px; display: flex;
+        align-items: center; justify-content: center; border-radius: 10px; cursor: pointer;
+        background: rgba(255,255,255,.10); border: 1px solid rgba(255,255,255,.25);
+        -webkit-backdrop-filter: blur(10px) saturate(140%); backdrop-filter: blur(10px) saturate(140%);
+        box-shadow: 0 4px 18px rgba(0,0,0,.25);
+        transition: background .25s, border-color .25s, box-shadow .25s; }
+    .l1-dd-ico { position: relative; z-index: 2; transition: transform .3s ease; }
+    .l1-dd-shine { position: absolute; top: 0; left: -60%; width: 40%; height: 100%;
+        background: linear-gradient(100deg, transparent, rgba(255,255,255,.65), transparent);
+        transform: skewX(-20deg); opacity: 0; pointer-events: none; }
+    .l1-dd:hover .l1-dd-btn, .l1-dd:focus-within .l1-dd-btn {
+        background: rgba(255,128,225,.88); border-color: #FF80E1;
+        box-shadow: 0 0 22px rgba(255,128,225,.65); }
+    .l1-dd:hover .l1-dd-ico, .l1-dd:focus-within .l1-dd-ico { transform: rotate(180deg); }
+    .l1-dd:hover .l1-dd-shine, .l1-dd:focus-within .l1-dd-shine { animation: l1-destello .8s ease; }
+    @keyframes l1-destello { 0% { left: -60%; opacity: 1; } 100% { left: 130%; opacity: 1; } }
+    .l1-dd .l1-pos { position: absolute; top: 52px; left: 0; width: 100%; margin: 0;
+        box-shadow: 0 14px 40px rgba(0,0,0,.55); opacity: 0; visibility: hidden;
+        transform: translateY(-8px); transition: opacity .25s, transform .25s, visibility .25s; }
+    .l1-dd:hover .l1-pos, .l1-dd:focus-within .l1-pos { opacity: 1; visibility: visible; transform: none; }
+    .l1-pos { max-width: 330px; margin: 0; background: #1B1B1A;
         font-family: 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif; color: #fff; }
     .l1-pos-top { padding: 10px 10px 12px 10px; background: #1B1B1A; }
     .l1-pos-title { background: #FF80E1; color: #0E0E0E; width: 80%; box-sizing: border-box;
@@ -3722,11 +3753,7 @@ if st.session_state._recien_logueado:
     st.session_state._recien_logueado = False
     _cerrar_sidebar_automaticamente()
 
-st.markdown('<div class="titulo-pagina" id="facture">BOLETA DIGITAL</div>', unsafe_allow_html=True)
-st.markdown(
-    '<div class="subtitulo-pagina">Ligue 1 McDonald’s · Temporada 2026/27</div>',
-    unsafe_allow_html=True,
-)
+st.markdown('<div id="facture"></div>', unsafe_allow_html=True)
 
 if not sesion_activa:
     st.info(
