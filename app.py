@@ -4088,7 +4088,7 @@ def _l1_tabla_html():
     )
     return (
         '<div class="l1-dd" tabindex="0">'
-        f'<div class="l1-dd-btn"><span class="l1-dd-shine"></span>{chevron}</div>'
+        f'<div class="l1-dd-btn"><span class="l1-dd-shine"></span><span class="l1-dd-lbl">POSICIONES</span>{chevron}</div>'
         '<div class="l1-pos">'
         '<div class="l1-pos-top"><div class="l1-pos-title">LIGUE 1 MCDONALD\'S</div></div>'
         '<div class="l1-pos-head"><span>#</span><span>Club</span>'
