@@ -2330,33 +2330,99 @@ def _l1_partidos_tira():
             texto = f"{p['goles_local']}-{p['goles_visitante']}"
         else:
             texto = _l1_hora_12(h) if h else "TBC"
-        grupos.setdefault(etiqueta, []).append((p["equipo_local"], p["equipo_visitante"], texto))
+        extra = {
+            "jugado": not _pendiente(p),
+            "gl": p.get("goles_local"), "gv": p.get("goles_visitante"),
+            "hora": _l1_hora_12(h) if h else "TBC",
+            "dia": etiqueta, "fecha": vigente,
+            "estadio": str(p.get("estadio") or "").strip(),
+        }
+        grupos.setdefault(etiqueta, []).append((p["equipo_local"], p["equipo_visitante"], texto, extra))
     return list(grupos.items())
 
 
+# Nombres cortos de los clubes (card de la tira y tabla de posiciones)
+_L1_CORTO = {
+    "psg": "PSG", "paris_fc": "Paris FC", "marseille": "OM", "brest": "Brest",
+    "lille": "LOSC", "nice": "OGC Nice", "lyon": "OL", "monaco": "AS Monaco",
+    "lens": "RC Lens", "toulouse": "Toulouse FC", "rennes": "Rennes",
+    "lorient": "FC Lorient", "le_mans": "Le Mans FC", "strasbourg": "Strasbourg",
+    "troyes": "Troyes", "auxerre": "AJ Auxerre", "angers": "Angers SCO",
+    "le_havre": "Havre AC",
+}
+
+# Estadios de RESPALDO (por club local) para la card grande de la tira. Si la
+# tabla `partidos` tiene la columna `estadio` cargada, esa tiene prioridad.
+_L1_ESTADIOS = {
+    "psg": "Parc des Princes", "paris_fc": "Stade Jean-Bouin", "marseille": "Orange Vélodrome",
+    "brest": "Stade Francis-Le Blé", "lille": "Decathlon Arena – Stade Pierre-Mauroy",
+    "nice": "Allianz Riviera", "lyon": "Groupama Stadium", "monaco": "Stade Louis II",
+    "lens": "Stade Bollaert-Delelis", "toulouse": "Stadium de Toulouse", "rennes": "Roazhon Park",
+    "lorient": "Stade du Moustoir", "le_mans": "MMArena", "strasbourg": "Stade de la Meinau",
+    "troyes": "Stade de l'Aube", "auxerre": "Stade de l'Abbé-Deschamps",
+    "angers": "Stade Raymond-Kopa", "le_havre": "Stade Océane",
+}
+
+
 def _l1_tira_html():
-    """Tira de partidos: etiqueta de día sobre la primera tarjeta de cada día,
-    escudos a los costados y horario (o marcador) en el centro. Sale de la
-    tabla `partidos`; si está vacía, de la lista fija `_L1_TIRA`."""
+    """Tira de partidos que corre sola de un lado a otro (se frena al pasar el
+    mouse). Cada partido, al pasarle el mouse, se agranda en una card grande con
+    escudos, marcador u horario, fecha y estadio. Sale de la tabla `partidos`;
+    si está vacía, de la lista fija `_L1_TIRA`."""
     def _esc(nombre):
         return f'<span class="l1-esc">{_escudo_html(nombre, 26)}</span>'
 
     dias = _l1_partidos_tira()
     if not dias:
         dias = [
-            (dia, [(_L1_NOMBRES[a], _L1_NOMBRES[b], txt) for a, b, txt in ps])
+            (dia, [(_L1_NOMBRES[a], _L1_NOMBRES[b], txt, {"jugado": "-" in txt, "hora": txt,
+                    "dia": dia, "estadio": ""}) for a, b, txt in ps])
             for dia, ps in _L1_TIRA
         ]
 
+    def _card(local, visitante, extra):
+        e = _html.escape
+        estadio = extra.get("estadio") or _L1_ESTADIOS.get(_l1_slug(local) or "", "")
+        if extra.get("jugado") and extra.get("gl") is not None:
+            centro = f'<div class="l1-c-score">{e(str(extra["gl"]))}<i>-</i>{e(str(extra["gv"]))}</div>' \
+                     '<div class="l1-c-estado">FULL TIME</div>'
+        elif extra.get("jugado"):
+            centro = f'<div class="l1-c-score">{e(str(extra.get("hora", "")))}</div>' \
+                     '<div class="l1-c-estado">FULL TIME</div>'
+        else:
+            centro = f'<div class="l1-c-score">{e(str(extra.get("hora", "TBC")))}</div>' \
+                     '<div class="l1-c-estado">KICK-OFF · HORA ARG</div>'
+        fecha = f'MATCHDAY {extra["fecha"]}' if extra.get("fecha") else "LIGUE 1"
+        return (
+            '<div class="l1-card">'
+            f'<div class="l1-c-top"><span>LIGUE 1 McDONALD’S</span><span>{e(fecha)}</span></div>'
+            '<div class="l1-c-body">'
+            f'<div class="l1-c-eq">{_escudo_html(local, 64)}<b>{e(_L1_CORTO.get(_l1_slug(local) or "", str(local)))}</b></div>'
+            f'<div class="l1-c-mid">{centro}</div>'
+            f'<div class="l1-c-eq">{_escudo_html(visitante, 64)}<b>{e(_L1_CORTO.get(_l1_slug(visitante) or "", str(visitante)))}</b></div>'
+            "</div>"
+            '<div class="l1-c-pie">'
+            f'<span>📅 {e(str(extra.get("dia", "")))}</span>'
+            + (f'<span>🏟️ {e(estadio)}</span>' if estadio else "")
+            + "</div></div>"
+        )
+
     tarjetas = []
     for dia, partidos in dias:
-        for i, (local, visitante, texto) in enumerate(partidos):
+        for i, (local, visitante, texto, extra) in enumerate(partidos):
             etiqueta = f'<span class="l1-dia">{_html.escape(dia)}</span>' if i == 0 else ""
             tarjetas.append(
                 f'<div class="l1-m">{etiqueta}{_esc(local)}'
-                f'<span class="l1-hora">{_html.escape(str(texto))}</span>{_esc(visitante)}</div>'
+                f'<span class="l1-hora">{_html.escape(str(texto))}</span>{_esc(visitante)}'
+                f'{_card(local, visitante, extra)}</div>'
             )
-    return '<div class="l1-tira" id="calendar">' + "".join(tarjetas) + "</div>"
+    grupo = "".join(tarjetas)
+    return (
+        '<div class="l1-tira" id="calendar"><div class="l1-track">'
+        f'<div class="l1-grp">{grupo}</div>'
+        f'<div class="l1-grp" aria-hidden="true">{grupo}</div>'
+        "</div></div>"
+    )
 
 
 st.markdown(
@@ -2457,17 +2523,45 @@ st.markdown(
     [class*="st-key-l1_b1"] [data-testid="stMarkdownContainer"],
     [class*="st-key-l1_b2"] [data-testid="stMarkdownContainer"] { width: auto; }
 
-    /* Tira de partidos */
-    .l1-tira { display: flex; gap: 4px; margin: 0; padding-top: 26px; overflow-x: auto; scrollbar-width: none; }
-    .l1-tira::-webkit-scrollbar { display: none; }
+    /* Tira de partidos: corre sola de un lado a otro y se frena al pasar el mouse */
+    .l1-tira { margin: 0; padding-top: 26px; overflow: visible; position: relative; }
+    .l1-track { display: flex; width: max-content; animation: l1-correr 60s linear infinite; }
+    .l1-tira:hover .l1-track { animation-play-state: paused; }
+    @keyframes l1-correr { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+    @media (prefers-reduced-motion: reduce) { .l1-track { animation: none; } }
+    .l1-grp { display: flex; gap: 4px; padding-right: 4px; flex: 0 0 auto; min-width: 100vw; box-sizing: border-box; }
     .l1-m {
         position: relative; flex: 1 0 143px; height: 41px; box-sizing: border-box;
         background: #21211F; display: flex; align-items: center; justify-content: center; gap: 11px;
+        transition: background .2s; cursor: pointer;
     }
+    .l1-m:hover { background: #2E2E2B; z-index: 70; box-shadow: inset 0 -3px 0 #FF80E1; }
     .l1-dia {
         position: absolute; left: 0; top: -22px; white-space: nowrap; color: #A9A7A2;
         font: 700 16px/1 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif;
     }
+    /* Card grande al pasar el mouse */
+    .l1-card {
+        position: absolute; left: 50%; top: -6px; width: 340px; box-sizing: border-box; z-index: 80;
+        background: #1B1B1A; border: 1px solid rgba(255,128,225,.55); border-radius: 12px;
+        box-shadow: 0 18px 50px rgba(0,0,0,.65), 0 0 26px rgba(255,128,225,.25);
+        opacity: 0; visibility: hidden; transform: translateX(-50%) translateY(-6px) scale(.85);
+        transform-origin: top center; pointer-events: none; overflow: hidden;
+        transition: opacity .22s, transform .22s, visibility .22s;
+        font-family: 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif; color: #fff;
+    }
+    .l1-m:hover .l1-card { opacity: 1; visibility: visible; transform: translateX(-50%) translateY(0) scale(1); }
+    .l1-c-top { display: flex; justify-content: space-between; padding: 11px 16px; background: #FF80E1;
+        color: #0E0E0E; font-weight: 800; font-size: 14px; letter-spacing: .3px; }
+    .l1-c-body { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; padding: 20px 14px 14px; }
+    .l1-c-eq { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; min-width: 0; }
+    .l1-c-eq b { font-weight: 700; font-size: 18px; line-height: 1.05; }
+    .l1-c-mid { text-align: center; }
+    .l1-c-score { font-weight: 800; font-size: 42px; line-height: 1; letter-spacing: -1.5px; white-space: nowrap; }
+    .l1-c-score i { font-style: normal; color: #FF80E1; margin: 0 4px; }
+    .l1-c-estado { margin-top: 6px; font-weight: 700; font-size: 12px; color: #8FA3AD; letter-spacing: .5px; white-space: nowrap; }
+    .l1-c-pie { display: flex; flex-direction: column; gap: 4px; align-items: center; padding: 12px 16px 16px;
+        border-top: 1px solid rgba(255,255,255,.1); font-weight: 700; font-size: 15px; color: #C9C7C2; text-align: center; }
     .l1-esc { flex: 0 0 26px; width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; }
     .l1-esc-vacio { font-size: 18px; opacity: .65; }
     .l1-esc img { display: block; width: 26px; height: 26px; object-fit: contain; }
@@ -3574,14 +3668,6 @@ with _l1_slot:
 # la tabla `partidos` (3 pts victoria · 1 empate · 0 derrota). Desempate:
 # diferencia de gol, goles a favor y nombre.
 # ══════════════════════════════════════════════════════════════════════════
-_L1_CORTO = {
-    "psg": "PSG", "paris_fc": "Paris FC", "marseille": "OM", "brest": "Brest",
-    "lille": "LOSC", "nice": "OGC Nice", "lyon": "OL", "monaco": "AS Monaco",
-    "lens": "RC Lens", "toulouse": "Toulouse FC", "rennes": "Rennes",
-    "lorient": "FC Lorient", "le_mans": "Le Mans FC", "strasbourg": "Strasbourg",
-    "troyes": "Troyes", "auxerre": "AJ Auxerre", "angers": "Angers SCO",
-    "le_havre": "Havre AC",
-}
 # Línea de color que cierra cada zona (después de la posición N)
 _L1_LINEAS_TABLA = {3: "#7B2FF7", 5: "#FF6A00", 7: "#2FBF4A", 15: "#E5252A"}
 
