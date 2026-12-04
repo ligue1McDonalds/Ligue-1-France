@@ -2271,6 +2271,43 @@ def _l1_hora_12(h):
     return f"{h12} {ampm}" if h.minute == 0 else f"{h12}:{h.minute:02d} {ampm}"
 
 
+# Los horarios de `partidos.hora` se cargan en HORA ARGENTINA. Cada persona los ve
+# en el horario de su idioma: Español → Argentina · Français → Francia (París) ·
+# English → Reino Unido (Londres). Cierre de pronósticos y panel admin siguen en ARG.
+_TZ_POR_IDIOMA = {
+    #        zona                             etiqueta larga (tira)                chip corto
+    "es": ("America/Argentina/Buenos_Aires", "KICK-OFF · HORA ARG",               "KICK-OFF · ARG"),
+    "fr": ("Europe/Paris",                   "COUP D’ENVOI · HEURE FRANCE",       "COUP D’ENVOI · FRANCE"),
+    "en": ("Europe/London",                  "KICK-OFF · UK TIME",                "KICK-OFF · UK"),
+}
+
+
+def _l1_lang_vista():
+    try:
+        l = st.session_state.get("lang", LANG_DEFECTO)
+    except Exception:
+        l = LANG_DEFECTO
+    return l if l in _TZ_POR_IDIOMA else "es"
+
+
+def _l1_hora_local(fecha_obj, hora_obj, lang=None):
+    """(fecha, hora) cargadas en hora argentina → (fecha, hora) en el horario del
+    idioma elegido (puede cambiar también el día, p. ej. 21:00 ARG = 01:00 París)."""
+    if fecha_obj is None or hora_obj is None:
+        return fecha_obj, hora_obj
+    zona = _TZ_POR_IDIOMA.get(lang or _l1_lang_vista(), _TZ_POR_IDIOMA["es"])[0]
+    try:
+        dt = datetime.combine(fecha_obj, hora_obj, tzinfo=TZ_ARG).astimezone(ZoneInfo(zona))
+    except Exception:
+        return fecha_obj, hora_obj
+    return dt.date(), dt.time().replace(second=0, microsecond=0)
+
+
+def _l1_etiqueta_horario(corta=False, lang=None):
+    t = _TZ_POR_IDIOMA.get(lang or _l1_lang_vista(), _TZ_POR_IDIOMA["es"])
+    return t[2] if corta else t[1]
+
+
 def _l1_fecha_vigente(por_fecha):
     """Número de la FECHA (jornada) que hay que mostrar: la primera cuyo último
     partido es de hoy o de un día futuro (o sea, la que se está jugando o la
@@ -2286,7 +2323,7 @@ def _l1_fecha_vigente(por_fecha):
 
 
 @st.cache_data(ttl=30, show_spinner=False)
-def _l1_partidos_tira():
+def _l1_partidos_tira(lang="es"):
     """Partidos de la FECHA VIGENTE leídos de la tabla `partidos` de Supabase,
     como [(etiqueta_dia, [(local, visitante, texto)])]. Devuelve None si la
     tabla está vacía o no se pudo leer (en ese caso se usa `_L1_TIRA`).
@@ -2324,8 +2361,7 @@ def _l1_partidos_tira():
     )
     grupos = {}
     for p in partidos:
-        d = _parsear_fecha(p.get("fecha_partido"))
-        h = _parsear_hora(p.get("hora"))
+        d, h = _l1_hora_local(_parsear_fecha(p.get("fecha_partido")), _parsear_hora(p.get("hora")), lang)
         etiqueta = f"{_L1_DIAS[d.weekday()]} {d.day} {_L1_MESES[d.month - 1]}" if d else "DATE TBC"
         if not _pendiente(p):
             texto = f"{p['goles_local']}-{p['goles_visitante']}"
@@ -2396,7 +2432,7 @@ def _l1_tira_html():
     def _esc(nombre):
         return f'<span class="l1-esc">{_escudo_html(nombre, 26)}</span>'
 
-    dias = _l1_partidos_tira()
+    dias = _l1_partidos_tira(_l1_lang_vista())
     if not dias:
         dias = [
             (dia, [(_L1_NOMBRES[a], _L1_NOMBRES[b], txt, {"jugado": "-" in txt, "hora": txt,
@@ -2415,7 +2451,7 @@ def _l1_tira_html():
                      f'<div class="l1-c-estado">{_l1_ico("pito", 13)}FULL TIME</div>'
         else:
             centro = f'<div class="l1-c-score">{e(str(extra.get("hora", "TBC")))}</div>' \
-                     f'<div class="l1-c-estado">{_l1_ico("reloj", 13)}KICK-OFF · HORA ARG</div>'
+                     f'<div class="l1-c-estado">{_l1_ico("reloj", 13)}{_l1_etiqueta_horario()}</div>'
         fecha = f'MATCHDAY {extra["fecha"]}' if extra.get("fecha") else "LIGUE 1"
         return (
             '<div class="l1-card">'
@@ -4667,7 +4703,7 @@ def _l1_dialogo_calendario():
 
     html_dias, grupo, ultimo_dia, primero = [], [], None, True
     for p in partidos:
-        d = _parsear_fecha(p.get("fecha_partido"))
+        d, h = _l1_hora_local(_parsear_fecha(p.get("fecha_partido")), _parsear_hora(p.get("hora")))
         if d != ultimo_dia and not primero:
             html_dias.append(f'<div class="cal-grid">{"".join(grupo)}</div>')
             grupo = []
@@ -4676,7 +4712,6 @@ def _l1_dialogo_calendario():
             html_dias.append(f'<div class="cal-dia">{_l1_ico("cal", 22)}{e(dia_txt)}</div>')
         ultimo_dia, primero = d, False
 
-        h = _parsear_hora(p.get("hora"))
         hora_txt = _l1_hora_12(h) if h else "TBC"
         gl, gv = p.get("goles_local"), p.get("goles_visitante")
         jugado = gl is not None and gv is not None
@@ -4690,7 +4725,7 @@ def _l1_dialogo_calendario():
             except (TypeError, ValueError):
                 gan = 0
         else:
-            chip = f'<span class="cal-chip pend">{_l1_ico("reloj", 14)}KICK-OFF · ARG</span>'
+            chip = f'<span class="cal-chip pend">{_l1_ico("reloj", 14)}{_l1_etiqueta_horario(True)}</span>'
             centro = f'<div class="cal-score hora">{e(hora_txt)}</div>'
             gan = 0
         perd_l = " perd" if gan == 2 else ""
@@ -5712,9 +5747,8 @@ def _card_partido_jugador_html(p, forma_l, forma_v, cerrado):
     estadio). Los controles para pronosticar van debajo, dentro de la misma card."""
     e = _html.escape
     local, visitante = p["equipo_local"], p["equipo_visitante"]
-    d = _parsear_fecha(p.get("fecha_partido"))
+    d, h = _l1_hora_local(_parsear_fecha(p.get("fecha_partido")), _parsear_hora(p.get("hora")))
     dia_corto = f"{_L1_DIAS[d.weekday()]} {d.day} {_L1_MESES[d.month - 1][:3]}" if d else "DATE TBC"
-    h = _parsear_hora(p.get("hora"))
     hora_txt = _l1_hora_12(h) if h else "TBC"
     gl, gv = p.get("goles_local"), p.get("goles_visitante")
     jugado = gl is not None and gv is not None
@@ -5729,7 +5763,7 @@ def _card_partido_jugador_html(p, forma_l, forma_v, cerrado):
         if cerrado:
             chip = f'<span class="cal-chip pend">{_l1_ico("reloj", 14)}CERRADO</span>'
         else:
-            chip = f'<span class="cal-chip pend">{_l1_ico("reloj", 14)}KICK-OFF · ARG</span>'
+            chip = f'<span class="cal-chip pend">{_l1_ico("reloj", 14)}{_l1_etiqueta_horario(True)}</span>'
         centro = f'<div class="cal-score hora">{e(hora_txt)}</div>'
         gan = 0
     perd_l = " perd" if gan == 2 else ""
