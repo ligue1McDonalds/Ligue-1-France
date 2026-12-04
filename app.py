@@ -97,6 +97,7 @@ from io import BytesIO
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+import re
 import streamlit as st
 import streamlit.components.v1 as components
 from PIL import Image, ImageOps  # ya es dependencia de Streamlit, no hace falta instalar nada nuevo
@@ -2573,12 +2574,11 @@ st.markdown(
     [class*="st-key-l1_mnav"] button:hover p { color: #FF80E1 !important; }
 
     /* Botones LOGIN / PASS: paralelogramo relleno + gemelo con borde */
-    .st-key-l1_header { --l1-bw: 82px; }
-    [class*="st-key-l1_b1"], [class*="st-key-l1_b2"] { width: calc(var(--l1-bw) * 2 + 15px) !important; flex: 0 0 calc(var(--l1-bw) * 2 + 15px) !important; }
-    [class*="st-key-l1_b1"] { margin-right: 25px; }
+    [class*="st-key-l1_b1"], [class*="st-key-l1_b2"] { width: 137px !important; flex: 0 0 137px !important; }
+    [class*="st-key-l1_b1"] { margin-right: 25px; margin-left: 14px; }
     [class*="st-key-l1_b1"] button, [class*="st-key-l1_b2"] button, .l1-chip {
         position: relative; display: flex; align-items: center; justify-content: center;
-        width: var(--l1-bw); min-width: 0; height: 40px; min-height: 0; padding: 0; margin: 0;
+        width: 61px; min-width: 0; height: 40px; min-height: 0; padding: 0; margin: 0;
         border: 0 !important; border-radius: 3px; box-shadow: none !important;
         transform: skewX(-15deg); overflow: visible; line-height: 1;
     }
@@ -2589,7 +2589,7 @@ st.markdown(
     .l1-chip { background: #EDDECB !important; top: 5px; }
     [class*="st-key-l1_b1"] button:hover, [class*="st-key-l1_b2"] button:hover { filter: brightness(1.08); }
     [class*="st-key-l1_b1"] button::after, [class*="st-key-l1_b2"] button::after, .l1-chip::after {
-        content: ""; position: absolute; left: calc(var(--l1-bw) + 15px); top: 1px; width: var(--l1-bw); height: 40px;
+        content: ""; position: absolute; left: 76px; top: 1px; width: 61px; height: 40px;
         box-sizing: border-box; border: 2px solid #005FFF; border-radius: 3px; pointer-events: none;
     }
     [class*="st-key-l1_b2"] button::after, .l1-chip::after { border-color: #FF011A; }
@@ -2675,23 +2675,21 @@ st.markdown(
     /* Menú de la izquierda (CALENDAR / FACTURE / RANKING) → pasa al desplegable ⋮
        cuando no entra: así nunca se encima con LOGIN / PASS. (!important porque
        `.st-key-l1_left > *` fuerza display:flex.) */
-    @media (max-width: 1420px) {
+    @media (max-width: 1340px) {
         .l1-nav, [class*="st-key-l1_nav"], .st-key-l1_left > [class*="st-key-l1_nav"] { display: none !important; }
         .st-key-l1_menu_movil { display: block !important; margin-left: 22px !important; width: 30px !important;
             flex: 0 0 30px !important; position: relative; z-index: 5; }
     }
     @media (max-width: 940px) {
         [class*="st-key-l1_b1"] button::after, [class*="st-key-l1_b2"] button::after, .l1-chip::after { display: none; }
-        .st-key-l1_header { --l1-bw: 80px; }
-        [class*="st-key-l1_b1"], [class*="st-key-l1_b2"] { width: var(--l1-bw) !important; flex: 0 0 var(--l1-bw) !important; }
+        [class*="st-key-l1_b1"], [class*="st-key-l1_b2"] { width: 66px !important; flex: 0 0 66px !important; }
         [class*="st-key-l1_b1"] { margin-right: 14px !important; }
     }
 
     @media (max-width: 760px) {
         .st-key-l1_header { padding: 0 12px 0 14px; }
-        .st-key-l1_header { --l1-bw: 76px; }
-        [class*="st-key-l1_b1"], [class*="st-key-l1_b2"] { width: var(--l1-bw) !important; flex: 0 0 var(--l1-bw) !important; }
-        [class*="st-key-l1_b1"] { margin-right: 12px !important; }
+        [class*="st-key-l1_b1"], [class*="st-key-l1_b2"] { width: 66px !important; flex: 0 0 66px !important; }
+        [class*="st-key-l1_b1"] { margin-right: 14px !important; }
         .st-key-l1_left > *:first-child { flex: 0 0 96px !important; width: 96px !important; min-width: 96px !important; }
         .l1-left, .l1-logo { width: 96px !important; min-width: 96px !important; flex: 0 0 96px !important; }
         [class*="st-key-l1_b1"] button::after, [class*="st-key-l1_b2"] button::after, .l1-chip::after { display: none; }
@@ -3076,12 +3074,6 @@ No results||Aucun résultat||=||Sin resultados
 
 Error al conectar con la base de datos: ||Erreur de connexion à la base de données : ||Error connecting to the database: 
 Cargar Resultados||Saisir les résultats||Enter results
-VIDEOS OFICIALES||VIDÉOS OFFICIELLES||OFFICIAL VIDEOS
-VIDEOS||VIDÉOS||VIDEOS
-Canal oficial de YouTube||Chaîne YouTube officielle||Official YouTube channel
-Resúmenes, goles y contenidos exclusivos||Résumés, buts et contenus exclusifs||Highlights, goals and exclusive content
-Sitio oficial||Site officiel||Official website
-Calendario, resultados y noticias||Calendrier, résultats et actualités||Fixtures, results and news
 Esto ||Cela ||This 
 elimina TODOS los jugadores y sus pronósticos||supprime TOUS les joueurs et leurs pronostics||deletes ALL players and their predictions
 Pone||Met||Sets
@@ -3422,24 +3414,25 @@ st.markdown(
     """
     <style>
     /* ── Menú de idioma: recuadro blur + card blur con banderas ── */
-    .st-key-l1_lang { position: relative; flex: 0 0 auto !important; margin-right: 46px; z-index: 70; }
-    .l1-lg-btn { position: relative; overflow: hidden; height: 30px; display: flex; align-items: center; gap: 6px;
-        padding: 0 9px; border-radius: 8px; cursor: pointer; color: #fff;
+    .st-key-l1_lang { position: relative; flex: 0 0 auto !important; margin-right: 64px !important; z-index: 70; }
+    .l1-lg-btn { position: relative; overflow: hidden; height: 24px; display: flex; align-items: center; gap: 5px;
+        padding: 0 7px; border-radius: 7px; cursor: pointer; color: #fff;
         background: rgba(255,255,255,.10); border: 1px solid rgba(255,255,255,.25);
         -webkit-backdrop-filter: blur(10px) saturate(140%); backdrop-filter: blur(10px) saturate(140%);
         box-shadow: 0 4px 18px rgba(0,0,0,.25);
         transition: background .25s, border-color .25s, box-shadow .25s; }
-    .l1-lg-btn .l1-dd-ico { position: relative; z-index: 2; transition: transform .3s ease; }
-    .l1-flag { position: relative; z-index: 2; width: 19px; height: 13px; border-radius: 2px; display: block;
-        box-shadow: 0 0 0 1px rgba(255,255,255,.35), 0 2px 6px rgba(0,0,0,.4); }
-    .l1-lg-abrev { position: relative; z-index: 2; font: 800 15px/1 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif;
+    .l1-lg-btn .l1-dd-ico { position: relative; z-index: 2; transition: transform .3s ease; width: 9px !important; height: 9px !important; }
+    .l1-lg-btn { box-shadow: 0 2px 10px rgba(0,0,0,.22) !important; }
+    .l1-flag { position: relative; z-index: 2; width: 16px; height: 11px; border-radius: 2px; display: block;
+        box-shadow: 0 0 0 1px rgba(255,255,255,.35), 0 1px 4px rgba(0,0,0,.4); }
+    .l1-lg-abrev { position: relative; z-index: 2; font: 700 13px/1 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif;
         letter-spacing: .4px; }
     .st-key-l1_lang:hover .l1-lg-btn, .st-key-l1_lang:focus-within .l1-lg-btn {
         background: rgba(255,128,225,.88); border-color: #FF80E1; box-shadow: 0 0 22px rgba(255,128,225,.65); }
     .st-key-l1_lang:hover .l1-dd-ico, .st-key-l1_lang:focus-within .l1-dd-ico { transform: rotate(180deg); }
     .st-key-l1_lang:hover .l1-dd-shine, .st-key-l1_lang:focus-within .l1-dd-shine { animation: l1-destello .8s ease; }
-    .st-key-l1_lang_panel { position: absolute !important; top: 100%; right: 0; min-width: 168px; z-index: 80;
-        padding: 10px 6px 6px !important; gap: 2px !important; border-radius: 14px; box-sizing: border-box;
+    .st-key-l1_lang_panel { position: absolute !important; top: calc(100% + 6px); right: 0; min-width: 138px; z-index: 80;
+        padding: 6px !important; gap: 1px !important; border-radius: 10px; box-sizing: border-box;
         background: rgba(24,24,23,.72); border: 1px solid rgba(255,255,255,.2);
         -webkit-backdrop-filter: blur(16px) saturate(150%); backdrop-filter: blur(16px) saturate(150%);
         box-shadow: 0 18px 44px rgba(0,0,0,.55);
@@ -3450,13 +3443,13 @@ st.markdown(
     [class*="st-key-l1_lg_"] button, [class*="st-key-l1_lg_"] button:hover, [class*="st-key-l1_lg_"] button:focus,
     [class*="st-key-l1_mnav_lg_"] button, [class*="st-key-l1_mnav_lg_"] button:hover, [class*="st-key-l1_mnav_lg_"] button:focus {
         background: transparent !important; border: 0 !important; box-shadow: none !important;
-        justify-content: flex-start !important; width: 100% !important; padding: 6px 10px !important;
-        border-radius: 8px !important; min-height: 0 !important; }
+        justify-content: flex-start !important; width: 100% !important; padding: 5px 8px !important;
+        border-radius: 6px !important; min-height: 0 !important; }
     [class*="st-key-l1_lg_"] button p, [class*="st-key-l1_mnav_lg_"] button p {
-        font: 700 17px/1 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif !important; color: #fff !important;
+        font: 600 15px/1 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif !important; color: #fff !important;
         display: inline-flex; align-items: center; margin: 0; white-space: nowrap; }
     [class*="st-key-l1_lg_"] button p::before, [class*="st-key-l1_mnav_lg_"] button p::before {
-        content: ""; width: 22px; height: 15px; margin-right: 10px; border-radius: 2px; flex: 0 0 auto;
+        content: ""; width: 18px; height: 12px; margin-right: 9px; border-radius: 2px; flex: 0 0 auto;
         background-size: cover; background-position: center; background-repeat: no-repeat;
         box-shadow: 0 0 0 1px rgba(255,255,255,.3), 0 2px 6px rgba(0,0,0,.4); opacity: 1; transform: none; }
     [class*="st-key-l1_lg_"] button:hover, [class*="st-key-l1_mnav_lg_"] button:hover { background: rgba(255,128,225,.18) !important; }
@@ -3465,7 +3458,8 @@ st.markdown(
         background: rgba(255,128,225,.14) !important; box-shadow: inset 3px 0 0 #FF80E1 !important; }
     __FLAGS__
     @media (max-width: 760px) { .st-key-l1_lang { display: none !important; } }
-    @media (max-width: 940px) { .st-key-l1_lang { margin-right: 28px; } }
+    @media (max-width: 1180px) { .st-key-l1_lang { margin-right: 52px !important; } }
+    @media (max-width: 940px) { .st-key-l1_lang { margin-right: 40px !important; } }
     </style>
     """.replace("__FLAGS__", _css_flags),
     unsafe_allow_html=True,
@@ -4744,21 +4738,12 @@ _L1_RUN_JS = r"""
   function inTira(e) { return e.target && e.target.closest && e.target.closest('.l1-tira'); }
   function down(e) { clearTimeout(S.to); if (inTira(e)) { S.paused = true; S.to = setTimeout(function () { S.paused = false; }, 7000); } else { S.paused = false; } }
   function up(e) { if (inTira(e)) { clearTimeout(S.to); S.to = setTimeout(function () { S.paused = false; }, 4500); } }
-  S.yt = setInterval(function () {
-    var dd = d.querySelector('.l1-dd-yt'); if (!dd) return;
-    var abierto = dd.matches(':hover') || dd.matches(':focus-within');
-    if (S.ytAbierto && !abierto) {
-      var f = dd.querySelector('iframe');
-      if (f) { var u = f.getAttribute('src'); f.setAttribute('src', 'about:blank'); setTimeout(function () { f.setAttribute('src', u); }, 60); }
-    }
-    S.ytAbierto = abierto;
-  }, 700);
   d.addEventListener('pointerdown', down, true);
   d.addEventListener('pointerup', up, true);
   d.addEventListener('touchstart', down, { capture: true, passive: true });
   d.addEventListener('touchend', up, { capture: true, passive: true });
   S.stop = function () {
-    W.cancelAnimationFrame(S.raf); clearTimeout(S.to); clearInterval(S.yt);
+    W.cancelAnimationFrame(S.raf); clearTimeout(S.to);
     d.removeEventListener('pointerdown', down, true); d.removeEventListener('pointerup', up, true);
     d.removeEventListener('touchstart', down, true); d.removeEventListener('touchend', up, true);
   };
@@ -5043,6 +5028,79 @@ def _l1_ranking_html(jid=None):
     )
 
 
+
+# ══════════════════════════════════════════════════════════════════════════
+# VIDEOS / HIGHLIGHTS — tercer desplegable (lado derecho en PC).
+# Para agregar videos, pegá más líneas en la lista de abajo:
+#   {"titulo": "Toulouse 2-0 PSG · Resumen", "url": "https://www.youtube.com/watch?v=XXXXXXXXXXX"}
+# - Si el link es de YouTube, la miniatura se arma sola.
+# - Si es de ligue1.com (u otra web), podés sumar "thumb": "https://...jpg" (opcional).
+# - "partido" es opcional (ej. "Fecha 13") y se muestra debajo del título.
+# Al tocar un video se abre en una pestaña nueva.
+# ══════════════════════════════════════════════════════════════════════════
+_L1_VIDEOS = [
+    # {"titulo": "Título del video", "url": "https://www.youtube.com/watch?v=...", "partido": "Fecha 13"},
+]
+_L1_VIDEOS_WEB = "https://ligue1.com/fr/videos"
+_L1_VIDEOS_YT = "https://www.youtube.com/results?search_query=Ligue+1+McDonald%27s+r%C3%A9sum%C3%A9+buts"
+
+
+def _l1_yt_id(url):
+    """Id de un link de YouTube (watch?v=, youtu.be/, shorts/, embed/) o None."""
+    m = re.search(r"(?:youtube\.com/(?:watch\?(?:.*&)?v=|shorts/|embed/|live/)|youtu\.be/)([A-Za-z0-9_-]{11})", str(url or ""))
+    return m.group(1) if m else None
+
+
+def _l1_videos_html():
+    e = lambda x: _html.escape(str(x or ""), quote=True)
+    play = (
+        '<svg viewBox="0 0 24 24" width="22" height="22" fill="#fff" aria-hidden="true">'
+        '<path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>'
+    )
+    filas = []
+    for v in _L1_VIDEOS:
+        url = str(v.get("url") or "").strip()
+        if not url.lower().startswith(("http://", "https://")):
+            continue
+        yt = _l1_yt_id(url)
+        thumb = v.get("thumb") or (f"https://i.ytimg.com/vi/{yt}/hqdefault.jpg" if yt else "")
+        fuente = "YOUTUBE" if yt else ("LIGUE1.COM" if "ligue1.com" in url.lower() else "WEB")
+        img = f'<img src="{e(thumb)}" alt="" loading="lazy">' if thumb else ""
+        sub = f'<span class="l1-vd-src">{fuente}</span>' + (f'<span class="l1-vd-par">{e(v.get("partido"))}</span>' if v.get("partido") else "")
+        filas.append(
+            f'<a class="l1-vd-row" href="{e(url)}" target="_blank" rel="noopener noreferrer">'
+            f'<span class="l1-vd-th">{img}<span class="l1-vd-play">{play}</span></span>'
+            f'<span class="l1-vd-tx"><b>{e(v.get("titulo") or "Video")}</b><span class="l1-vd-sub">{sub}</span></span></a>'
+        )
+    if not filas:
+        filas = [
+            f'<a class="l1-vd-row" href="{_L1_VIDEOS_WEB}" target="_blank" rel="noopener noreferrer">'
+            f'<span class="l1-vd-th"><span class="l1-vd-play">{play}</span></span>'
+            '<span class="l1-vd-tx"><b>Todos los goles y resúmenes de la Ligue 1</b>'
+            '<span class="l1-vd-sub"><span class="l1-vd-src">LIGUE1.COM</span></span></span></a>',
+            f'<a class="l1-vd-row" href="{_L1_VIDEOS_YT}" target="_blank" rel="noopener noreferrer">'
+            f'<span class="l1-vd-th"><span class="l1-vd-play">{play}</span></span>'
+            '<span class="l1-vd-tx"><b>Highlights de la fecha en YouTube</b>'
+            '<span class="l1-vd-sub"><span class="l1-vd-src">YOUTUBE</span></span></span></a>',
+        ]
+    chevron = (
+        '<svg class="l1-dd-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" '
+        'stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">'
+        '<polyline points="5 9 12 16 19 9"/></svg>'
+    )
+    return (
+        '<div class="l1-dd l1-dd-vd" id="videos" tabindex="0">'
+        f'<div class="l1-dd-btn"><span class="l1-dd-shine"></span><span class="l1-dd-lbl">VIDEOS</span>{chevron}</div>'
+        '<div class="l1-pos l1-vd">'
+        '<div class="l1-pos-top"><div class="l1-pos-title">HIGHLIGHTS</div></div>'
+        f'<div class="l1-vd-body">{"".join(filas)}</div>'
+        '<div class="l1-vd-pie">'
+        f'<a href="{_L1_VIDEOS_WEB}" target="_blank" rel="noopener noreferrer">LIGUE1.COM · VIDÉOS</a>'
+        f'<a href="{_L1_VIDEOS_YT}" target="_blank" rel="noopener noreferrer">YOUTUBE</a>'
+        "</div></div></div>"
+    )
+
+
 st.markdown(
     """
     <style>
@@ -5059,96 +5117,34 @@ st.markdown(
     .l1-rk-nota { padding: 11px 14px 13px; background: #1B1B1A; border-top: 1px solid rgba(255,255,255,.08);
         font: 700 14px/1.25 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif; color: #8FA3AD; }
     .l1-rk-nota b { color: #FF80E1; }
+    /* VIDEOS: tercera card, pegada al borde derecho en PC */
+    @media (min-width: 1100px) { .l1-dds .l1-dd-vd { margin-left: auto; } }
+    .l1-vd-body { max-height: 380px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #FF80E1 #1B1B1A; }
+    .l1-vd-row { display: flex; gap: 12px; align-items: center; padding: 10px 14px; text-decoration: none !important;
+        background: #21211F; transition: background .2s; }
+    .l1-vd-row:nth-child(even) { background: #262625; }
+    .l1-vd-row:hover { background: #2E2E2B; box-shadow: inset 3px 0 0 #FF80E1; }
+    .l1-vd-th { position: relative; flex: 0 0 104px; width: 104px; height: 58px; border-radius: 8px; overflow: hidden;
+        background: radial-gradient(circle at 20% 0%, rgba(255,128,225,.45), transparent 65%), #1B1B1A;
+        border: 1px solid rgba(255,255,255,.08); }
+    .l1-vd-th img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .l1-vd-play { position: absolute; inset: 0; display: grid; place-items: center; }
+    .l1-vd-play svg { width: 30px; height: 30px; padding: 6px; box-sizing: border-box; border-radius: 50%;
+        background: rgba(255,128,225,.92); fill: #0E0E0E; transition: transform .2s; }
+    .l1-vd-row:hover .l1-vd-play svg { transform: scale(1.14); }
+    .l1-vd-tx { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+    .l1-vd-tx b { font: 700 16px/1.1 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif; color: #F7F7F6;
+        display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .l1-vd-sub { display: flex; align-items: center; gap: 8px; }
+    .l1-vd-src { font: 800 12px/1 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif; letter-spacing: .5px;
+        padding: 3px 7px; border-radius: 999px; background: #FF80E1; color: #0E0E0E; }
+    .l1-vd-par { font: 700 14px/1 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif; color: #8FA3AD; }
+    .l1-vd-pie { display: flex; gap: 8px; padding: 10px 12px 12px; background: #1B1B1A; border-top: 1px solid rgba(255,255,255,.08); }
+    .l1-vd-pie a { flex: 1; text-align: center; padding: 9px 6px; border-radius: 8px; text-decoration: none !important;
+        border: 1px solid rgba(255,255,255,.14); color: #E8E6E1 !important;
+        font: 700 14px/1 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif; letter-spacing: .4px; transition: border-color .2s, color .2s; }
+    .l1-vd-pie a:hover { border-color: #FF80E1; color: #FF80E1 !important; }
     @media (max-width: 760px) { .l1-dds .l1-dd { width: 100%; } .l1-dds .l1-pos { max-width: 100%; } }
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
-# Canal oficial y sitio de la Ligue 1 + video listo para dar play (lista de subidas del canal
-# oficial «Ligue 1 McDonald’s» — @Ligue1 — así siempre muestra lo último que publican).
-_L1_YT_CANAL = "https://www.youtube.com/@Ligue1"
-_L1_YT_EMBED = "https://www.youtube-nocookie.com/embed/videoseries?list=UUQsH5XtIc9hONE1BQjucM0g&rel=0&modestbranding=1"
-_L1_WEB = "https://www.ligue1.com"
-
-
-def _l1_videos_html():
-    chevron = (
-        '<svg class="l1-dd-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" '
-        'stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">'
-        '<polyline points="5 9 12 16 19 9"/></svg>'
-    )
-    play = (
-        '<svg class="l1-yt-ico" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">'
-        '<rect x="2" y="5" width="20" height="14" rx="4.5" fill="#fff"/>'
-        '<path d="M10 9l5 3-5 3z" fill="#1B1B1A"/></svg>'
-    )
-    ico_yt = (
-        '<svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true">'
-        '<rect x="1" y="4" width="22" height="16" rx="5" fill="#FF0033"/><path d="M10 8.6l5.6 3.4-5.6 3.4z" fill="#fff"/></svg>'
-    )
-    ico_web = (
-        '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#FF80E1" stroke-width="1.8" '
-        'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.2"/>'
-        '<path d="M2.8 12h18.4M12 2.8c2.6 2.6 3.9 5.7 3.9 9.2s-1.3 6.6-3.9 9.2c-2.6-2.6-3.9-5.7-3.9-9.2S9.4 5.4 12 2.8z"/></svg>'
-    )
-    flecha = (
-        '<svg class="l1-yt-go" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" '
-        'stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7M9 7h8v8"/></svg>'
-    )
-    return (
-        '<div class="l1-dd l1-dd-yt" id="videos" tabindex="0">'
-        f'<div class="l1-dd-btn"><span class="l1-dd-shine"></span>{play}<span class="l1-dd-lbl">VIDEOS</span>{chevron}</div>'
-        '<div class="l1-yt">'
-        '<div class="l1-pos-top"><div class="l1-pos-title">VIDEOS OFICIALES</div></div>'
-        '<div class="l1-yt-vid"><iframe '
-        f'src="{_L1_YT_EMBED}" title="Ligue 1 McDonald’s — YouTube" loading="lazy" '
-        'allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" '
-        'referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>'
-        '<div class="l1-yt-links">'
-        f'<a class="l1-yt-link" href="{_L1_YT_CANAL}" target="_blank" rel="noopener noreferrer">{ico_yt}'
-        '<span><b>Canal oficial de YouTube</b><small>Resúmenes, goles y contenidos exclusivos · @Ligue1</small></span>'
-        f'{flecha}</a>'
-        f'<a class="l1-yt-link" href="{_L1_WEB}" target="_blank" rel="noopener noreferrer">{ico_web}'
-        '<span><b>Sitio oficial</b><small>ligue1.com · Calendario, resultados y noticias</small></span>'
-        f'{flecha}</a>'
-        "</div></div></div>"
-    )
-
-
-st.markdown(
-    """
-    <style>
-    /* Pestaña de videos: a la derecha de la fila, con el mismo estilo (blur → rosa → destello) */
-    .l1-dds .l1-dd-yt { margin-left: auto; }
-    .l1-dd-yt .l1-yt-ico { position: relative; z-index: 2; margin-right: 10px; }
-    .l1-dd-yt .l1-dd-lbl { margin-right: 10px; }
-    .l1-yt { position: absolute; top: 52px; right: 0; width: min(640px, calc(100vw - 32px)); box-sizing: border-box;
-        background: #1B1B1A; border-radius: 14px; overflow: hidden; z-index: 60;
-        border: 1px solid rgba(255,128,225,.35);
-        box-shadow: 0 18px 50px rgba(0,0,0,.65), 0 0 26px rgba(255,128,225,.18);
-        display: none; font-family: 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif; color: #fff; }
-    .l1-dd-yt:hover .l1-yt, .l1-dd-yt:focus-within .l1-yt { display: block; animation: l1-yt-in .28s ease both; }
-    @keyframes l1-yt-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
-    .l1-yt .l1-pos-title { width: auto; }
-    .l1-yt-vid { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000; }
-    .l1-yt-vid iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
-    .l1-yt-links { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 12px; }
-    .l1-yt-link { display: flex; align-items: center; gap: 12px; padding: 11px 13px; border-radius: 12px;
-        text-decoration: none !important; color: #fff !important; min-width: 0;
-        background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.16);
-        -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
-        transition: background .2s, border-color .2s, transform .2s; }
-    .l1-yt-link:hover { background: rgba(255,128,225,.16); border-color: #FF80E1; transform: translateY(-2px); }
-    .l1-yt-link svg { flex: 0 0 auto; }
-    .l1-yt-link span { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
-    .l1-yt-link b { font-weight: 800; font-size: 18px; line-height: 1.05; }
-    .l1-yt-link small { font-weight: 700; font-size: 13px; line-height: 1.2; color: #A9B6BD; }
-    .l1-yt-go { color: #FF80E1; flex: 0 0 auto; }
-    @media (max-width: 760px) {
-        .l1-dds .l1-dd-yt { margin-left: 0; }
-        .l1-yt { width: 100%; }
-        .l1-yt-links { grid-template-columns: 1fr; }
-    }
     </style>
     """,
     unsafe_allow_html=True,
