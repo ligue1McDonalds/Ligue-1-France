@@ -2604,10 +2604,9 @@ st.markdown(
 
     /* Tira de partidos: corre sola de un lado a otro y se frena al pasar el mouse */
     .l1-tira { margin: 0; padding-top: 0; overflow: visible; position: relative; }
-    .l1-track { display: flex; width: max-content; animation: l1-correr 60s linear infinite; }
+    .l1-track { display: flex; width: max-content; will-change: transform; animation: l1-correr 60s linear infinite; }
     .l1-tira:hover .l1-track { animation-play-state: paused; }
     @keyframes l1-correr { from { transform: translateX(0); } to { transform: translateX(-50%); } }
-    @media (prefers-reduced-motion: reduce) { .l1-track { animation: none; } }
     .l1-grp { display: flex; gap: 4px; padding-right: 4px; flex: 0 0 auto; min-width: 100vw; box-sizing: border-box; }
     .l1-m {
         position: relative; flex: 1 0 143px; height: 41px; box-sizing: border-box;
@@ -2654,16 +2653,15 @@ st.markdown(
         color: #F7F7F6; letter-spacing: -1.4px; word-spacing: 1px; white-space: nowrap;
     }
 
-    /* CELULAR / TÁCTIL: la tira se desliza con el dedo (sin animación, así no se
-       mueve el partido que querés tocar) y la card grande se muestra FIJA,
+    /* CELULAR / TÁCTIL: la tira corre sola (un script mueve el scroll; se frena al
+       tocarla) y además se desliza con el dedo; la card grande se muestra FIJA,
        centrada y siempre dentro de la pantalla, por encima de todo. */
     @media (max-width: 760px), (hover: none) {
         .l1-tira { overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch;
             scrollbar-width: none; overscroll-behavior-x: contain; }
         .l1-tira::-webkit-scrollbar { display: none; }
-        .l1-track { animation: none !important; transform: none !important; }
-        .l1-grp[aria-hidden="true"] { display: none; }
-        .l1-grp { min-width: 0; padding-right: 8px; }
+        .l1-track { animation: none !important; transform: none !important; will-change: auto; }
+        .l1-grp { min-width: 100vw; padding-right: 4px; }
         .l1-day { flex: 0 0 auto; }
         .l1-m { flex: 0 0 150px; padding: 0 6px; }
         .l1-card {
@@ -2673,15 +2671,26 @@ st.markdown(
         .l1-m:hover .l1-card { transform: translateX(-50%) translateY(0) scale(1); }
     }
 
+    /* Menú de la izquierda (CALENDAR / FACTURE / RANKING) → pasa al desplegable ⋮
+       cuando no entra: así nunca se encima con LOGIN / PASS. (!important porque
+       `.st-key-l1_left > *` fuerza display:flex.) */
+    @media (max-width: 1340px) {
+        .l1-nav, [class*="st-key-l1_nav"], .st-key-l1_left > [class*="st-key-l1_nav"] { display: none !important; }
+        .st-key-l1_menu_movil { display: block !important; margin-left: 22px !important; width: 30px !important;
+            flex: 0 0 30px !important; position: relative; z-index: 5; }
+    }
     @media (max-width: 940px) {
-        .l1-nav, [class*="st-key-l1_nav"] { display: none; }
-        .st-key-l1_menu_movil { display: block !important; }
+        [class*="st-key-l1_b1"] button::after, [class*="st-key-l1_b2"] button::after, .l1-chip::after { display: none; }
+        [class*="st-key-l1_b1"], [class*="st-key-l1_b2"] { width: 66px !important; flex: 0 0 66px !important; }
+        [class*="st-key-l1_b1"] { margin-right: 14px !important; }
     }
 
     @media (max-width: 760px) {
-        .st-key-l1_header { padding: 0 14px 0 14px; }
-        [class*="st-key-l1_b1"], [class*="st-key-l1_b2"] { width: 72px !important; flex: 0 0 72px !important; }
-        [class*="st-key-l1_b1"] { margin-right: 10px; }
+        .st-key-l1_header { padding: 0 12px 0 14px; }
+        [class*="st-key-l1_b1"], [class*="st-key-l1_b2"] { width: 66px !important; flex: 0 0 66px !important; }
+        [class*="st-key-l1_b1"] { margin-right: 14px !important; }
+        .st-key-l1_left > *:first-child { flex: 0 0 96px !important; width: 96px !important; min-width: 96px !important; }
+        .l1-left, .l1-logo { width: 96px !important; min-width: 96px !important; flex: 0 0 96px !important; }
         [class*="st-key-l1_b1"] button::after, [class*="st-key-l1_b2"] button::after, .l1-chip::after { display: none; }
     }
     </style>
@@ -3363,7 +3372,7 @@ _FLAGS_SVG = {
 }
 _FLAGS_URI = {k: "data:image/svg+xml;base64," + base64.b64encode(v.encode()).decode() for k, v in _FLAGS_SVG.items()}
 _CHEVRON_LANG = (
-    '<svg class="l1-dd-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#fff" '
+    '<svg class="l1-dd-ico" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="#fff" '
     'stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 9 12 16 19 9"/></svg>'
 )
 
@@ -3404,24 +3413,24 @@ st.markdown(
     """
     <style>
     /* ── Menú de idioma: recuadro blur + card blur con banderas ── */
-    .st-key-l1_lang { position: relative; flex: 0 0 auto !important; margin-right: 18px; z-index: 70; }
-    .l1-lg-btn { position: relative; overflow: hidden; height: 40px; display: flex; align-items: center; gap: 8px;
-        padding: 0 12px; border-radius: 10px; cursor: pointer; color: #fff;
+    .st-key-l1_lang { position: relative; flex: 0 0 auto !important; margin-right: 46px; z-index: 70; }
+    .l1-lg-btn { position: relative; overflow: hidden; height: 30px; display: flex; align-items: center; gap: 6px;
+        padding: 0 9px; border-radius: 8px; cursor: pointer; color: #fff;
         background: rgba(255,255,255,.10); border: 1px solid rgba(255,255,255,.25);
         -webkit-backdrop-filter: blur(10px) saturate(140%); backdrop-filter: blur(10px) saturate(140%);
         box-shadow: 0 4px 18px rgba(0,0,0,.25);
         transition: background .25s, border-color .25s, box-shadow .25s; }
     .l1-lg-btn .l1-dd-ico { position: relative; z-index: 2; transition: transform .3s ease; }
-    .l1-flag { position: relative; z-index: 2; width: 26px; height: 17px; border-radius: 3px; display: block;
+    .l1-flag { position: relative; z-index: 2; width: 19px; height: 13px; border-radius: 2px; display: block;
         box-shadow: 0 0 0 1px rgba(255,255,255,.35), 0 2px 6px rgba(0,0,0,.4); }
-    .l1-lg-abrev { position: relative; z-index: 2; font: 800 19px/1 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif;
-        letter-spacing: .5px; }
+    .l1-lg-abrev { position: relative; z-index: 2; font: 800 15px/1 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif;
+        letter-spacing: .4px; }
     .st-key-l1_lang:hover .l1-lg-btn, .st-key-l1_lang:focus-within .l1-lg-btn {
         background: rgba(255,128,225,.88); border-color: #FF80E1; box-shadow: 0 0 22px rgba(255,128,225,.65); }
     .st-key-l1_lang:hover .l1-dd-ico, .st-key-l1_lang:focus-within .l1-dd-ico { transform: rotate(180deg); }
     .st-key-l1_lang:hover .l1-dd-shine, .st-key-l1_lang:focus-within .l1-dd-shine { animation: l1-destello .8s ease; }
-    .st-key-l1_lang_panel { position: absolute !important; top: 100%; right: 0; min-width: 200px; z-index: 80;
-        padding: 14px 8px 8px !important; gap: 2px !important; border-radius: 14px; box-sizing: border-box;
+    .st-key-l1_lang_panel { position: absolute !important; top: 100%; right: 0; min-width: 168px; z-index: 80;
+        padding: 10px 6px 6px !important; gap: 2px !important; border-radius: 14px; box-sizing: border-box;
         background: rgba(24,24,23,.72); border: 1px solid rgba(255,255,255,.2);
         -webkit-backdrop-filter: blur(16px) saturate(150%); backdrop-filter: blur(16px) saturate(150%);
         box-shadow: 0 18px 44px rgba(0,0,0,.55);
@@ -3432,13 +3441,13 @@ st.markdown(
     [class*="st-key-l1_lg_"] button, [class*="st-key-l1_lg_"] button:hover, [class*="st-key-l1_lg_"] button:focus,
     [class*="st-key-l1_mnav_lg_"] button, [class*="st-key-l1_mnav_lg_"] button:hover, [class*="st-key-l1_mnav_lg_"] button:focus {
         background: transparent !important; border: 0 !important; box-shadow: none !important;
-        justify-content: flex-start !important; width: 100% !important; padding: 9px 12px !important;
-        border-radius: 10px !important; min-height: 0 !important; }
+        justify-content: flex-start !important; width: 100% !important; padding: 6px 10px !important;
+        border-radius: 8px !important; min-height: 0 !important; }
     [class*="st-key-l1_lg_"] button p, [class*="st-key-l1_mnav_lg_"] button p {
-        font: 700 20px/1 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif !important; color: #fff !important;
+        font: 700 17px/1 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif !important; color: #fff !important;
         display: inline-flex; align-items: center; margin: 0; white-space: nowrap; }
     [class*="st-key-l1_lg_"] button p::before, [class*="st-key-l1_mnav_lg_"] button p::before {
-        content: ""; width: 28px; height: 19px; margin-right: 12px; border-radius: 3px; flex: 0 0 auto;
+        content: ""; width: 22px; height: 15px; margin-right: 10px; border-radius: 2px; flex: 0 0 auto;
         background-size: cover; background-position: center; background-repeat: no-repeat;
         box-shadow: 0 0 0 1px rgba(255,255,255,.3), 0 2px 6px rgba(0,0,0,.4); opacity: 1; transform: none; }
     [class*="st-key-l1_lg_"] button:hover, [class*="st-key-l1_mnav_lg_"] button:hover { background: rgba(255,128,225,.18) !important; }
@@ -3447,6 +3456,7 @@ st.markdown(
         background: rgba(255,128,225,.14) !important; box-shadow: inset 3px 0 0 #FF80E1 !important; }
     __FLAGS__
     @media (max-width: 760px) { .st-key-l1_lang { display: none !important; } }
+    @media (max-width: 940px) { .st-key-l1_lang { margin-right: 28px; } }
     </style>
     """.replace("__FLAGS__", _css_flags),
     unsafe_allow_html=True,
@@ -4703,6 +4713,53 @@ def _l1_ir_a_ranking():
     )
 
 
+_L1_RUN_JS = r"""
+(function () {
+  var W = window, d = document;
+  try { if (W.__l1run) W.__l1run.stop(); } catch (e) {}
+  var S = { raf: 0, paused: false, pos: 0, sync: true, to: 0, last: 0 };
+  W.__l1run = S;
+  function tactil() { return W.matchMedia('(max-width: 760px), (hover: none)').matches; }
+  function loop(t) {
+    S.raf = W.requestAnimationFrame(loop);
+    var dt = S.last ? Math.min(50, t - S.last) : 16; S.last = t;
+    if (S.paused || !tactil()) { S.sync = true; return; }
+    var el = d.querySelector('.l1-tira'); if (!el) return;
+    var g = el.querySelector('.l1-grp'); if (!g) return;
+    var w = g.offsetWidth; if (w <= el.clientWidth) return;
+    if (S.sync) { S.pos = el.scrollLeft; S.sync = false; }
+    S.pos += 0.03 * dt;                 // ≈ 30 px por segundo
+    if (S.pos >= w) S.pos -= w;
+    el.scrollLeft = S.pos;
+  }
+  function inTira(e) { return e.target && e.target.closest && e.target.closest('.l1-tira'); }
+  function down(e) { clearTimeout(S.to); if (inTira(e)) { S.paused = true; S.to = setTimeout(function () { S.paused = false; }, 7000); } else { S.paused = false; } }
+  function up(e) { if (inTira(e)) { clearTimeout(S.to); S.to = setTimeout(function () { S.paused = false; }, 4500); } }
+  d.addEventListener('pointerdown', down, true);
+  d.addEventListener('pointerup', up, true);
+  d.addEventListener('touchstart', down, { capture: true, passive: true });
+  d.addEventListener('touchend', up, { capture: true, passive: true });
+  S.stop = function () {
+    W.cancelAnimationFrame(S.raf); clearTimeout(S.to);
+    d.removeEventListener('pointerdown', down, true); d.removeEventListener('pointerup', up, true);
+    d.removeEventListener('touchstart', down, true); d.removeEventListener('touchend', up, true);
+  };
+  S.raf = W.requestAnimationFrame(loop);
+})();
+"""
+
+
+def _l1_correr_tira():
+    """En celular/táctil la tira de partidos corre sola (y se frena al tocarla)."""
+    lit = json.dumps(_L1_RUN_JS).replace("</", "<\\/")
+    components.html(
+        "<script>(function(){try{var d=window.parent.document;var o=d.getElementById('l1-run-js');"
+        "if(o)o.remove();var s=d.createElement('script');s.id='l1-run-js';"
+        "s.textContent=" + lit + ";d.head.appendChild(s);}catch(e){}})();</script>",
+        height=0,
+    )
+
+
 def _l1_ir_a_boleta():
     """Lleva la pantalla hasta el título BOLETA DIGITAL."""
     components.html(
@@ -4759,6 +4816,7 @@ with _l1_slot:
                 _l1_menu_idioma_movil()
 
     _i18n_inyectar()  # traduce toda la página al idioma elegido
+    _l1_correr_tira()  # la tira de partidos corre siempre (también en celular)
 
     if _ir_rank or _ir_rank_m:
         _l1_ir_a_ranking()
