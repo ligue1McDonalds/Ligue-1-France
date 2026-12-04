@@ -273,13 +273,41 @@ st.markdown(
     .fila-equipo.derecha { justify-content: flex-end; text-align: right; }
     .fila-escudo { width: 40px; height: 40px; object-fit: contain; }
     .forma-dots {
-        display: inline-flex; align-items: center; gap: 3px;
-        flex-shrink: 0;
+        display: inline-flex; align-items: center; gap: 6px;
+        flex-shrink: 0; position: relative;
     }
     .forma-punto {
-        width: 7px; height: 7px; border-radius: 50%;
-        display: inline-block; box-shadow: 0 0 0 1px rgba(0,0,0,0.25);
+        position: relative; width: 14px; height: 14px; border-radius: 50%;
+        display: inline-block; cursor: help; outline: none;
+        box-shadow: 0 0 0 1px rgba(0,0,0,0.35), inset 0 1px 1px rgba(255,255,255,0.35);
+        transition: transform .15s ease;
     }
+    .forma-punto:hover, .forma-punto:focus { transform: scale(1.22); z-index: 60; }
+    /* Globo de diálogo rápido: resultado · rival · condición · fecha */
+    .forma-tip {
+        position: absolute; left: 50%; bottom: calc(100% + 10px);
+        transform: translateX(-50%) translateY(4px);
+        display: flex; flex-direction: column; align-items: center; gap: 3px;
+        min-width: 130px; padding: 8px 12px; border-radius: 10px; box-sizing: border-box;
+        background: rgba(18,18,17,.97); border: 1px solid rgba(255,128,225,.6);
+        box-shadow: 0 10px 26px rgba(0,0,0,.55); text-align: center; white-space: nowrap;
+        font-family: 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif; font-weight: 700;
+        pointer-events: none; opacity: 0; visibility: hidden; z-index: 120;
+        transition: opacity .15s ease, transform .15s ease, visibility .15s;
+    }
+    .forma-tip::after {
+        content: ""; position: absolute; top: 100%; left: 50%; margin-left: -6px;
+        border: 6px solid transparent; border-top-color: rgba(255,128,225,.6);
+    }
+    .forma-punto:hover .forma-tip, .forma-punto:focus .forma-tip {
+        opacity: 1; visibility: visible; transform: translateX(-50%) translateY(0);
+    }
+    .forma-tip .tt-r { font-size: 17px; line-height: 1; letter-spacing: .5px; }
+    .forma-tip .tt-rv { font-size: 15px; line-height: 1.1; color: #E8E6E1; }
+    .forma-tip .tt-f { font-size: 13px; line-height: 1; color: #8FA3AD; }
+    .forma-tip .tt-r.tt-v { color: #4ade80; }
+    .forma-tip .tt-r.tt-e { color: #cbd5e1; }
+    .forma-tip .tt-r.tt-d { color: #f87171; }
     .fila-meta {
         font-size: 0.7rem; color: #64748b; text-align: center;
         margin-bottom: 2px; font-family: 'Inter', sans-serif;
@@ -5331,7 +5359,7 @@ _CSS_JUGADOR_L1 = """
 
 /* ── Cada partido = una card (igual que las del CALENDAR) ── */
 [class*="st-key-mcard_"] { background: #1B1B1A; border: 1px solid rgba(255,255,255,.08); border-radius: 14px;
-    overflow: hidden; margin: 0 0 12px 0; padding: 0; gap: 8px !important; color: #fff;
+    overflow: visible; margin: 0 0 12px 0; padding: 0; gap: 8px !important; color: #fff;
     font-family: var(--l1f); transition: border-color .25s, box-shadow .25s; }
 [class*="st-key-mcard_"]:hover { border-color: rgba(255,128,225,.65);
     box-shadow: 0 10px 26px rgba(0,0,0,.45), 0 0 16px rgba(255,128,225,.16); }
@@ -5350,7 +5378,10 @@ _CSS_JUGADOR_L1 = """
 [class*="st-key-mcard_"] .cal-eq { font-family: var(--l1f); }
 [class*="st-key-mcard_"] .cal-eq b { overflow-wrap: anywhere; }
 [class*="st-key-mcard_"] .cal-eq.perd b { opacity: .55; }
-[class*="st-key-mcard_"] .cal-eq .forma-dots { margin-top: 2px; }
+[class*="st-key-mcard_"] .cal-eq .forma-dots { margin-top: 4px; }
+[class*="st-key-mcard_"] .cal-eq .forma-punto { width: 15px; height: 15px; }
+[class*="st-key-mcard_"] .cal-top { border-radius: 13px 13px 0 0; }
+[class*="st-key-mcard_"]:hover { z-index: 30; }
 [class*="st-key-mcard_"] .cal-eq .l1-crest { transition: transform .3s, filter .3s; }
 [class*="st-key-mcard_"]:hover .cal-eq .l1-crest { transform: scale(1.12);
     filter: drop-shadow(0 0 16px rgba(255,128,225,.7)) drop-shadow(0 6px 10px rgba(0,0,0,.55)); }
@@ -5693,25 +5724,48 @@ def _tabs_de_zona(zonas_orden, **kwargs):
 _COLOR_FORMA = {"V": "#22c55e", "E": "#9ca3af", "D": "#ef4444"}  # verde / gris / rojo
 
 
+def _forma_clave(nombre):
+    """Clave única de un club: el mismo equipo puede estar cargado con nombres
+    distintos en la tabla `partidos` ("PSG", "Paris Saint-Germain"...), y antes
+    eso partía su racha en pedazos (o la dejaba vacía). Se unifica por slug."""
+    return _l1_slug(nombre) or str(nombre or "").strip()
+
+
+def _forma_nombre(nombre):
+    slug = _l1_slug(nombre)
+    return _L1_CORTO.get(slug or "") or _L1_NOMBRES.get(slug or "") or str(nombre or "")
+
+
 def calcular_forma_reciente(partidos):
     """
-    Para cada equipo, calcula el resultado (V/E/D) de sus últimos 5
-    partidos YA JUGADOS (con goles cargados), ordenados del más reciente
-    al más antiguo. Se usa para pintar los puntitos de racha al lado de
-    cada escudo en la boleta, así el jugador tiene una idea rápida de
-    cómo viene cada equipo últimamente.
+    Para cada uno de los clubes, los últimos 5 partidos YA JUGADOS (con goles
+    cargados), del más reciente al más antiguo. Cada ítem trae el detalle para
+    el globo de ayuda: resultado (V/E/D), goles a favor/en contra, rival, si
+    fue local y la fecha (jornada). Se ordena por número de fecha y, dentro de
+    la misma fecha, por día y hora (parseados, así funciona con cualquier
+    formato de fecha cargado).
     """
+    def _entero(x):
+        try:
+            return int(x)
+        except (TypeError, ValueError):
+            return None
+
     jugados = [
         p for p in partidos
-        if p.get("goles_local") is not None and p.get("goles_visitante") is not None
+        if _entero(p.get("goles_local")) is not None and _entero(p.get("goles_visitante")) is not None
     ]
-    jugados_ordenados = sorted(
-        jugados, key=lambda p: (p.get("fecha_partido") or "", p.get("hora") or "")
-    )
+
+    def _orden(p):
+        return (
+            _entero(p.get("fecha_numero")) or 0,
+            _parsear_fecha(p.get("fecha_partido")) or datetime.min.date(),
+            _parsear_hora(p.get("hora")) or datetime.min.time(),
+        )
 
     forma = {}
-    for p in jugados_ordenados:
-        gl, gv = p["goles_local"], p["goles_visitante"]
+    for p in sorted(jugados, key=_orden):
+        gl, gv = _entero(p["goles_local"]), _entero(p["goles_visitante"])
         local, visitante = p["equipo_local"], p["equipo_visitante"]
         if gl > gv:
             res_local, res_visit = "V", "D"
@@ -5719,26 +5773,51 @@ def calcular_forma_reciente(partidos):
             res_local, res_visit = "D", "V"
         else:
             res_local, res_visit = "E", "E"
-        forma.setdefault(local, []).append(res_local)
-        forma.setdefault(visitante, []).append(res_visit)
+        fnum = _entero(p.get("fecha_numero"))
+        forma.setdefault(_forma_clave(local), []).append(
+            {"res": res_local, "gf": gl, "gc": gv, "rival": _forma_nombre(visitante), "local": True, "fecha": fnum})
+        forma.setdefault(_forma_clave(visitante), []).append(
+            {"res": res_visit, "gf": gv, "gc": gl, "rival": _forma_nombre(local), "local": False, "fecha": fnum})
 
-    # Nos quedamos con los últimos 5 de cada equipo, del más reciente al
-    # más antiguo (los agregamos en orden cronológico, así que invertimos).
-    return {equipo: list(reversed(resultados[-5:])) for equipo, resultados in forma.items()}
+    return {clave: list(reversed(items[-5:])) for clave, items in forma.items()}
+
+
+_FORMA_TXT = {
+    "es": {"V": "GANÓ", "E": "EMPATÓ", "D": "PERDIÓ", "vs": "contra", "L": "de local", "V_": "de visitante", "f": "Fecha"},
+    "fr": {"V": "VICTOIRE", "E": "NUL", "D": "DÉFAITE", "vs": "contre", "L": "à domicile", "V_": "à l’extérieur", "f": "Journée"},
+    "en": {"V": "WIN", "E": "DRAW", "D": "LOSS", "vs": "vs", "L": "home", "V_": "away", "f": "Matchday"},
+}
 
 
 def _puntos_forma_html(equipo, forma_equipos):
-    """HTML de los puntitos de racha (verde/gris/rojo) para un equipo."""
-    resultados = forma_equipos.get(equipo) or []
+    """Puntitos de racha (verde/gris/rojo) de un club. Al pasar el mouse (o tocar)
+    cada uno abre un globo con el resultado, el rival, la condición y la fecha."""
+    resultados = forma_equipos.get(_forma_clave(equipo)) or forma_equipos.get(equipo) or []
     if not resultados:
         return ""
-    etiquetas = {"V": "Ganó", "E": "Empató", "D": "Perdió"}
-    puntos = "".join(
-        f'<span class="forma-punto" style="background:{_COLOR_FORMA.get(r, "#9ca3af")};" '
-        f'title="{etiquetas.get(r, r)}"></span>'
-        for r in resultados
-    )
-    return f'<span class="forma-dots">{puntos}</span>'
+    t = _FORMA_TXT.get(_l1_lang_vista(), _FORMA_TXT["es"])
+    esc = _html.escape
+    puntos = []
+    for r in resultados:
+        if isinstance(r, str):  # compatibilidad con el formato viejo (solo letra)
+            r = {"res": r, "gf": None, "gc": None, "rival": "", "local": None, "fecha": None}
+        res = r.get("res", "E")
+        marcador = f' {r["gf"]}-{r["gc"]}' if r.get("gf") is not None else ""
+        lugar = "" if r.get("local") is None else f' ({t["L"] if r["local"] else t["V_"]})'
+        linea2 = f'{t["vs"]} {esc(str(r.get("rival") or ""))}{lugar}' if r.get("rival") else ""
+        linea3 = f'{t["f"]} {r["fecha"]}' if r.get("fecha") is not None else ""
+        tip = (
+            '<span class="forma-tip">'
+            f'<span class="tt-r tt-{res.lower()}">{t.get(res, res)}{marcador}</span>'
+            + (f'<span class="tt-rv">{linea2}</span>' if linea2 else "")
+            + (f'<span class="tt-f">{esc(linea3)}</span>' if linea3 else "")
+            + "</span>"
+        )
+        puntos.append(
+            f'<span class="forma-punto" tabindex="0" aria-label="{esc(t.get(res, res))}{esc(marcador)}" '
+            f'style="background:{_COLOR_FORMA.get(res, "#9ca3af")};">{tip}</span>'
+        )
+    return f'<span class="forma-dots">{"".join(puntos)}</span>'
 
 
 def _card_partido_jugador_html(p, forma_l, forma_v, cerrado):
