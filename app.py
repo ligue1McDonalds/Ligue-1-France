@@ -97,7 +97,6 @@ from io import BytesIO
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-import re
 import streamlit as st
 import streamlit.components.v1 as components
 from PIL import Image, ImageOps  # ya es dependencia de Streamlit, no hace falta instalar nada nuevo
@@ -2692,6 +2691,768 @@ st.markdown(
 
 # Lugar reservado ARRIBA DE TODO para la barra + la tira. Se completa más
 # abajo (cuando ya se sabe si hay sesión iniciada), pero queda siempre primero.
+# ══════════════════════════════════════════════════════════════════════════
+# IDIOMAS — Français · English (UK) · Español
+# El menú del globo (arriba a la derecha; en el celular, dentro de ⋮) cambia
+# TODA la app. La lógica de la app sigue en español: lo que se traduce es lo
+# que se VE (textos, placeholders, tooltips), con un traductor que corre en el
+# navegador a partir del diccionario `_I18N_TXT`. Para cambiar el idioma con el
+# que arranca la app, editar LANG_DEFECTO ("es", "fr" o "en"); también se puede
+# abrir con ?lang=fr / ?lang=en / ?lang=es en la URL.
+# Para agregar o corregir una traducción basta con tocar una línea de
+# `_I18N_TXT`  (formato:  texto original||francés||inglés||español).
+# ══════════════════════════════════════════════════════════════════════════
+import re as _re_i18n
+
+LANG_DEFECTO = "es"
+_IDIOMAS = {"fr": ("FR", "Français"), "en": ("EN", "English (UK)"), "es": ("ES", "Español")}
+
+_I18N_TXT = r'''
+# formato: clave||fr||en||es(opcional)   · "=" = sin cambios · "@" = solo si todo el texto del nodo es la clave · "!" = distingue mayúsculas
+# ─── barra superior / navegación ───
+!CALENDAR||CALENDRIER||=||CALENDARIO
+FACTURE NUMÉRIQUE||=||DIGITAL SLIP||BOLETA DIGITAL
+!LOGIN||CONNEXION||LOG IN||INGRESAR
+!PASS||PASS||PASS||PASE
+SALIR||QUITTER||LOG OUT||=
+JUGADOR||JOUEUR||PLAYER||=
+Cerrar sesión||Se déconnecter||Log out||=
+Idioma||Langue||Language||=
+# ─── días / meses / fechas ───
+!MON||LUN||=||LUN
+!TUE||MAR||=||MAR
+!WED||MER||=||MIÉ
+!THU||JEU||=||JUE
+!FRI||VEN||=||VIE
+!SAT||SAM||=||SÁB
+!SUN||DIM||=||DOM
+!JANUARY||JANVIER||=||ENERO
+!FEBRUARY||FÉVRIER||=||FEBRERO
+!MARCH||MARS||=||MARZO
+!APRIL||AVRIL||=||ABRIL
+!MAY||MAI||=||MAYO
+!JUNE||JUIN||=||JUNIO
+!JULY||JUILLET||=||JULIO
+!AUGUST||AOÛT||=||AGOSTO
+!SEPTEMBER||SEPTEMBRE||=||SEPTIEMBRE
+!OCTOBER||OCTOBRE||=||OCTUBRE
+!NOVEMBER||NOVEMBRE||=||NOVIEMBRE
+!DECEMBER||DÉCEMBRE||=||DICIEMBRE
+!JAN||JAN||=||ENE
+!FEB||FÉV||=||FEB
+!MAR||MAR||=||MAR
+!APR||AVR||=||ABR
+!JUN||JUIN||=||JUN
+!JUL||JUIL||=||JUL
+!AUG||AOÛ||=||AGO
+!SEP||SEP||=||SEP
+!OCT||OCT||=||OCT
+!NOV||NOV||=||NOV
+!DEC||DÉC||=||DIC
+Enero||Janvier||January
+Febrero||Février||February
+Marzo||Mars||March
+Abril||Avril||April
+Mayo||Mai||May
+Junio||Juin||June
+Julio||Juillet||July
+Agosto||Août||August
+Septiembre||Septembre||September
+Octubre||Octobre||October
+Noviembre||Novembre||November
+Diciembre||Décembre||December
+!DATE TBC||DATE À CONFIRMER||=||FECHA A CONFIRMAR
+!TBC||À CONFIRMER||=||A CONFIRMAR
+Fecha a confirmar||Date à confirmer||Date to be confirmed
+!MATCHDAY||JOURNÉE||=||JORNADA
+!FULL TIME||FIN DU MATCH||=||FINAL
+!KICK-OFF · HORA ARG||COUP D’ENVOI · HEURE ARG||KICK-OFF · ARG TIME||INICIO · HORA ARG
+!KICK-OFF · ARG||COUP D’ENVOI · ARG||=||INICIO · ARG
+# ─── calendario ───
+Calendario||Calendrier||Calendar
+Jornada||Journée||Matchday
+JORNADA||JOURNÉE||MATCHDAY
+partidos||matchs||matches
+jugados||joués||played
+Estadio a confirmar||Stade à confirmer||Stadium to be confirmed
+Todavía no hay partidos cargados en la tabla||Aucun match n’est encore chargé dans la table||No matches have been loaded into the table yet:
+# ─── tabla de posiciones ───
+@J.||J.||P.||PJ
+@G-N-P||G-N-P||W-D-L||G-E-P
+# ─── ranking / tarjeta del jugador ───
+Sesión iniciada||Connecté||Signed in||=
+Fuera del||Hors du||Outside the
+Sin fechas||Aucune journée||No matchdays
+asignadas||assignée||assigned
+Sin puntos||Aucun point||No points
+todavía||pour l’instant||yet
+¡Líder!||Leader !||Leader!
+Puntos del mes||Points du mois||Points this month
+Marcador exacto (3 pts)||Score exact (3 pts)||Exact score (3 pts)
+Solo signo (1 pt)||Résultat seul (1 pt)||Outcome only (1 pt)
+Del líder||Du leader||From the leader
+Ranking y puntos del mes||Ranking et points du mois||Ranking and points this month
+Todavía no hay fechas asignadas a este mes||Aucune journée n’est encore assignée à ce mois||No matchdays have been assigned to this month yet
+Sin resultados de este mes todavía||Aucun résultat ce mois-ci pour l’instant||No results this month yet
+Aciertos por fecha||Pronostics justes par journée||Correct picks by matchday
+aciertos||pronostics justes||correct picks
+Boleta||Bulletin||Slip
+Cambiar mi foto||Changer ma photo||Change my photo
+Quitar mi foto||Retirer ma photo||Remove my photo
+Foto actualizada.||Photo mise à jour.||Photo updated.
+Foto eliminada.||Photo supprimée.||Photo removed.
+No se pudo guardar la foto. Probá de nuevo o avisale al admin.||Impossible d’enregistrer la photo. Réessaie ou préviens l’admin.||The photo could not be saved. Try again or let the admin know.
+No pudimos procesar esa imagen: ||Impossible de traiter cette image : ||We couldn’t process that image: 
+No se pudo quitar la foto. Probá de nuevo.||Impossible de retirer la photo. Réessaie.||The photo could not be removed. Try again.
+Alias/CBU cargado||Alias/CBU enregistré||Alias/CBU saved
+Falta cargar Alias/CBU||Alias/CBU à renseigner||Alias/CBU still to be added
+PAGA||PAYÉE||PAID
+PENDIENTE||EN ATTENTE||PENDING
+Alias / CBU para cobrar el premio (ya cargado, tocá para editar)||Alias / CBU pour recevoir le prix (déjà enregistré, touche pour modifier)||Alias / CBU to receive your prize (already saved, tap to edit)
+Alias / CBU para cobrar el premio||Alias / CBU pour recevoir le prix||Alias / CBU to receive your prize
+Cargá tu Alias o CBU de Mercado Pago / banco. Es lo que el admin va a usar para transferirte el premio si ganás, así que revisalo bien antes de guardar.||Renseigne ton Alias ou CBU Mercado Pago / banque. C’est ce que l’admin utilisera pour te virer le prix si tu gagnes, alors vérifie-le bien avant d’enregistrer.||Enter your Mercado Pago / bank Alias or CBU. The admin will use it to transfer your prize if you win, so check it carefully before saving.
+Alias o CBU||Alias ou CBU||Alias or CBU
+Ej: juan.perez.mp||Ex. : juan.perez.mp||E.g. juan.perez.mp
+Guardar Alias/CBU||Enregistrer l’Alias/CBU||Save Alias/CBU
+Escribí un Alias o CBU antes de guardar.||Saisis un Alias ou CBU avant d’enregistrer.||Enter an Alias or CBU before saving.
+Alias/CBU guardado.||Alias/CBU enregistré.||Alias/CBU saved.
+Tu participación está pausada por el administrador: no vas a aparecer en el ranking ni contar para el pozo mientras dure la pausa, pero podés seguir cargando/editando tu boleta con normalidad.||Ta participation est suspendue par l’administrateur : tu n’apparaîtras pas au ranking et ne compteras pas pour la cagnotte pendant la pause, mais tu peux continuer à remplir/modifier ton bulletin normalement.||Your participation has been paused by the administrator: you won’t appear in the ranking or count towards the pot during the pause, but you can keep filling in and editing your slip as normal.
+Tu participación está pausada por el administrador para esta instancia del Prode. Si creés que es un error, consultale al admin.||Ta participation est suspendue par l’administrateur pour cette édition du Prode. Si tu penses que c’est une erreur, demande à l’admin.||Your participation has been paused by the administrator for this round of the Prode. If you think this is a mistake, ask the admin.
+Tu inscripción todavía no está confirmada. El organizador te va a habilitar apenas registre tu pago. Cuando estés habilitado vas a poder cargar tu boleta y participar.||Ton inscription n’est pas encore confirmée. L’organisateur t’activera dès qu’il aura enregistré ton paiement. Une fois activé, tu pourras remplir ton bulletin et participer.||Your registration is not confirmed yet. The organiser will enable you as soon as your payment is recorded. Once enabled, you’ll be able to fill in your slip and take part.
+Iniciá sesión con LOGIN, creá tu cuenta con PASS, o entrá como Admin desde LOGIN para acceder a la Boleta Digital.||Connecte-toi avec CONNEXION, crée ton compte avec PASS, ou entre en tant qu’Admin depuis CONNEXION pour accéder au Bulletin numérique.||Log in with LOG IN, create your account with PASS, or enter as Admin from LOG IN to access the Digital Slip.||Iniciá sesión con INGRESAR, creá tu cuenta con PASE, o entrá como Admin desde INGRESAR para acceder a la Boleta Digital.
+# ─── ingresar / crear cuenta / admin ───
+Ingresar como:||Se connecter en tant que :||Log in as:
+Ingresar||Connexion||Log in
+Usuario admin||Identifiant admin||Admin username
+Contraseña actual||Mot de passe actuel||Current password
+Nueva contraseña (a elección)||Nouveau mot de passe (au choix)||New password (your choice)
+Nueva contraseña para||Nouveau mot de passe pour||New password for
+Contraseña de||Mot de passe de||Password for
+Contraseña||Mot de passe||Password
+Usuario o contraseña de admin incorrectos.||Identifiant ou mot de passe admin incorrect.||Incorrect admin username or password.
+Usuario o contraseña incorrectos.||Identifiant ou mot de passe incorrect.||Incorrect username or password.
+Usuario||Identifiant||Username
+Error al ingresar: ||Erreur de connexion : ||Login error: 
+Crear cuenta||Créer un compte||Create account
+Tu nombre||Ton nom||Your name
+Elegí un usuario||Choisis un identifiant||Choose a username
+Elegí una contraseña||Choisis un mot de passe||Choose a password
+Completá nombre, usuario y contraseña.||Renseigne ton nom, ton identifiant et ton mot de passe.||Enter your name, username and password.
+Ese usuario ya existe, elegí otro.||Cet identifiant existe déjà, choisis-en un autre.||That username already exists, please choose another.
+¡Cuenta creada! Ya podés cargar tu boleta.||Compte créé ! Tu peux maintenant remplir ton bulletin.||Account created! You can now fill in your slip.
+Error al crear la cuenta: ||Erreur lors de la création du compte : ||Error creating the account: 
+Panel Admin||Panneau admin||Admin panel
+ADMIN ACTIVO||ADMIN ACTIF||ADMIN ACTIVE
+Supabase key activa: ||Clé Supabase active : ||Active Supabase key: 
+ — NO es service_role|| — n’est PAS service_role|| — is NOT service_role
+No se pudo leer/decodificar SUPABASE_KEY||Impossible de lire/décoder SUPABASE_KEY||Could not read/decode SUPABASE_KEY
+Marcador exacto habilitado||Score exact activé||Exact score enabled
+Deshabilitar carga de marcador exacto||Désactiver la saisie du score exact||Disable exact score entry
+Los jugadores dejan de poder cargar/editar el marcador exacto (goles). Los picks de 1/X/2 siguen funcionando normal. Vos como admin no te ves afectado.||Les joueurs ne peuvent plus saisir/modifier le score exact (buts). Les choix 1/X/2 fonctionnent normalement. En tant qu’admin, tu n’es pas concerné.||Players can no longer enter/edit the exact score (goals). 1/X/2 picks keep working as normal. You, as admin, are not affected.
+Marcador exacto DESHABILITADO||Score exact DÉSACTIVÉ||Exact score DISABLED
+Habilitar carga de marcador exacto||Activer la saisie du score exact||Enable exact score entry
+Los jugadores vuelven a poder cargar/editar el marcador exacto normalmente.||Les joueurs peuvent de nouveau saisir/modifier le score exact normalement.||Players can enter/edit the exact score as normal again.
+# ─── pagos (mensajes heredados) ───
+¡Pago acreditado! Ya podés participar — bienvenido de nuevo.||Paiement crédité ! Tu peux participer — bon retour.||Payment received! You can now take part — welcome back.
+No pudimos confirmar el pago todavía. Si ya pagaste, esperá unos segundos y volvé a entrar, o usá el botón 'Ya pagué, verificar ahora' más abajo.||Nous n’avons pas encore pu confirmer le paiement. Si tu as déjà payé, attends quelques secondes et reconnecte-toi, ou utilise le bouton « J’ai payé, vérifier maintenant » ci-dessous.||We couldn’t confirm the payment yet. If you’ve already paid, wait a few seconds and log in again, or use the “I’ve paid, check now” button below.
+Tu pago está pendiente de acreditación. Volvé a entrar en unos minutos.||Ton paiement est en attente de crédit. Reconnecte-toi dans quelques minutes.||Your payment is awaiting confirmation. Log in again in a few minutes.
+El pago no se pudo procesar. Podés intentarlo de nuevo desde acá abajo.||Le paiement n’a pas pu être traité. Tu peux réessayer ci-dessous.||The payment could not be processed. You can try again below.
+Te volvimos a loguear automáticamente. Si ya pagaste, puede tardar unos segundos en acreditarse — usá el botón 'Ya pagué, verificar ahora' más abajo si hace falta.||Nous t’avons reconnecté automatiquement. Si tu as déjà payé, le crédit peut prendre quelques secondes — utilise le bouton « J’ai payé, vérifier maintenant » ci-dessous si besoin.||We’ve logged you back in automatically. If you’ve already paid, it may take a few seconds to be credited — use the “I’ve paid, check now” button below if needed.
+# ─── boleta: signos y estados ───
+Empate (X)||Nul (X)||Draw (X)
+Local (1)||Domicile (1)||Home (1)
+Visitante (2)||Extérieur (2)||Away (2)
+1 · LOCAL||1 · DOMICILE||1 · HOME
+X · EMPATE||X · NUL||X · DRAW
+2 · VISITANTE||2 · EXTÉRIEUR||2 · AWAY
+2 · VISIT.||2 · EXT.||2 · AWAY
+Sin pronóstico||Aucun pronostic||No prediction
+Empató||A fait match nul||Drew
+Ganó||A gagné||Won
+Perdió||A perdu||Lost
+Tu pronóstico: ||Ton pronostic : ||Your prediction: 
+Pronósticos cerrados (desde||Pronostics clôturés (depuis||Predictions closed (from
+ min. antes del partido)|| min avant le match)|| min before kick-off)
+Cierre de pronóstico: ||Clôture des pronostics : ||Prediction deadline: 
+ (ARG) · Ahora: || (ARG) · Maintenant : || (ARG) · Now: 
+Resultado exacto||Score exact||Exact score
+Acertaste el signo||Résultat correct||Correct outcome
+No acertaste · Resultado: ||Raté · Résultat : ||Missed · Result: 
+Sin pronóstico · Fue: ||Aucun pronostic · C’était : ||No prediction · It was: 
+Tocá para cargar el marcador exacto||Touche pour saisir le score exact||Tap to enter the exact score
+Deshabilitado||Désactivé||Disabled
+Goles local||Buts domicile||Home goals
+Goles visitante||Buts extérieur||Away goals
+Goles ||Buts ||Goals 
+Fecha ||Journée ||Matchday 
+Todavía no hay partidos cargados.||Aucun match n’est encore chargé.||No matches have been loaded yet.
+No se pudieron cargar los partidos: ||Impossible de charger les matchs : ||Matches could not be loaded: 
+Cierre automático de pronósticos por horario: activo.||Clôture automatique des pronostics selon l’horaire : activée.||Automatic prediction cut-off by kick-off time: active.
+Este partido ya arrancó (o está a punto de arrancar) y el plazo para pronosticarlo se cerró. No se guardó el cambio.||Ce match a déjà commencé (ou est sur le point de commencer) et le délai pour pronostiquer est clos. La modification n’a pas été enregistrée.||This match has already started (or is about to) and the deadline to predict it has passed. The change was not saved.
+No se guardó (0 filas afectadas). Probablemente RLS está bloqueando el UPDATE en 'pronosticos' para la key usada.||Non enregistré (0 ligne affectée). RLS bloque probablement l’UPDATE sur « pronosticos » pour la clé utilisée.||Not saved (0 rows affected). RLS is probably blocking the UPDATE on 'pronosticos' for the key used.
+No se guardó (0 filas insertadas). Probablemente RLS está bloqueando el INSERT en 'pronosticos' para la key usada.||Non enregistré (0 ligne insérée). RLS bloque probablement l’INSERT sur « pronosticos » pour la clé utilisée.||Not saved (0 rows inserted). RLS is probably blocking the INSERT on 'pronosticos' for the key used.
+Pronóstico guardado: ||Pronostic enregistré : ||Prediction saved: 
+No se pudo guardar: ||Impossible d’enregistrer : ||Could not save: 
+Se ejecutó el borrado pero el pronóstico sigue en la base. Revisar RLS (policy de DELETE).||La suppression a été exécutée mais le pronostic est toujours en base. Vérifier RLS (policy DELETE).||The delete ran but the prediction is still in the database. Check RLS (DELETE policy).
+Pronóstico reseteado.||Pronostic réinitialisé.||Prediction reset.
+No se pudo resetear: ||Impossible de réinitialiser : ||Could not reset: 
+Resetear||Réinitialiser||Reset
+Borra el pronóstico cargado para este partido.||Efface le pronostic saisi pour ce match.||Deletes the prediction entered for this match.
+# ─── admin: reseteos / resultados ───
+los pronósticos de||les pronostics de||the predictions of
+en la Fecha||dans la Journée||in Matchday
+Se borran su marcador, signo y puntos de esos partidos,||Leur score, résultat et points pour ces matchs seront effacés,||Their score, outcome and points for those matches will be deleted,
+incluso los que ya se jugaron||y compris ceux déjà joués||including those already played
+No se puede deshacer.||Cette action est irréversible.||This cannot be undone.
+TODOS||TOUS||ALL
+¿Resetear||Réinitialiser||Reset
+Sí, resetear esta boleta||Oui, réinitialiser ce bulletin||Yes, reset this slip
+Se ejecutó el reseteo pero quedaron||La réinitialisation a été exécutée mais il reste||The reset ran but there are still
+pronósticos sin borrar en la base. Revisar RLS (policy de DELETE) o restricciones de foreign key.||pronostics non supprimés en base. Vérifier RLS (policy DELETE) ou les contraintes de clé étrangère.||predictions not deleted in the database. Check RLS (DELETE policy) or foreign key constraints.
+ reseteada en la Fecha || réinitialisé dans la Journée || reset in Matchday 
+Boleta de ||Bulletin de ||Slip of 
+Error al resetear la boleta: ||Erreur lors de la réinitialisation du bulletin : ||Error resetting the slip: 
+Resetear boleta de este jugador en esta fecha (incluso ya jugada)||Réinitialiser le bulletin de ce joueur pour cette journée (même déjà jouée)||Reset this player’s slip for this matchday (even if already played)
+Borra el marcador, signo y puntos que cargó||Efface le score, le résultat et les points saisis par||Deletes the score, outcome and points entered by
+ para TODOS los partidos de esta fecha, aunque ya se hayan jugado.|| pour TOUS les matchs de cette journée, même déjà joués.|| for ALL matches of this matchday, even if already played.
+Jugadores registrados||Joueurs inscrits||Registered players
+Jugadores||Joueurs||Players
+Boletas de Jugadores||Bulletins des joueurs||Player slips
+Meses (Ranking)||Mois (Ranking)||Months (Ranking)
+Cargá el resultado real de cada partido. Los pronósticos se comparan automáticamente: 1 punto si acertaron el signo (1/X/2), 3 puntos en total si acertaron el marcador exacto.||Saisis le résultat réel de chaque match. Les pronostics sont comparés automatiquement : 1 point pour le bon résultat (1/X/2), 3 points au total pour le score exact.||Enter the real result of each match. Predictions are compared automatically: 1 point for the correct outcome (1/X/2), 3 points in total for the exact score.
+los partidos de la Fecha||les matchs de la Journée||the matches of Matchday
+Se borran los resultados y los puntos ya asignados de esos partidos,||Les résultats et les points déjà attribués pour ces matchs seront effacés,||The results and points already awarded for those matches will be deleted,
+Sí, resetear toda la fecha||Oui, réinitialiser toute la journée||Yes, reset the whole matchday
+Reseteando toda la Fecha||Réinitialisation de toute la Journée||Resetting the whole Matchday
+Se ejecutó el reseteo pero los partidos||La réinitialisation a été exécutée mais les matchs||The reset ran but the matches
+ siguen con resultado cargado en la base. Revisar RLS/triggers.|| ont toujours un résultat en base. Vérifier RLS/triggers.|| still have a result in the database. Check RLS/triggers.
+ reseteada por completo.|| entièrement réinitialisée.|| fully reset.
+Error al resetear la fecha: ||Erreur lors de la réinitialisation de la journée : ||Error resetting the matchday: 
+Resetear TODA la fecha (incluso ya jugada)||Réinitialiser TOUTE la journée (même déjà jouée)||Reset the WHOLE matchday (even if already played)
+Borra el resultado y los puntos de TODOS los partidos de esta fecha, aunque ya se hayan jugado y cargado.||Efface le résultat et les points de TOUS les matchs de cette journée, même déjà joués et saisis.||Deletes the result and points of ALL matches of this matchday, even if already played and entered.
+Resultado: ||Résultat : ||Result: 
+Sin resultado||Sans résultat||No result
+Guardar||Enregistrer||Save
+Guardando resultado y recalculando puntos…||Enregistrement du résultat et recalcul des points…||Saving result and recalculating points…
+Verifiqué con un SELECT fresco después del UPDATE y el valor en la base sigue siendo el viejo. El UPDATE NO se aplicó de verdad (no es solo un tema de respuesta vacía).||J’ai vérifié avec un SELECT frais après l’UPDATE et la valeur en base est toujours l’ancienne. L’UPDATE n’a PAS vraiment été appliqué (ce n’est pas juste une réponse vide).||I checked with a fresh SELECT after the UPDATE and the value in the database is still the old one. The UPDATE was NOT really applied (it isn’t just an empty response).
+Fila encontrada en la base: ||Ligne trouvée en base : ||Row found in the database: 
+ pronóstico(s) de este partido no tienen jugador_id/partido_id/signo_pred válidos (id: || pronostic(s) de ce match n’ont pas de jugador_id/partido_id/signo_pred valides (id : || prediction(s) for this match don’t have a valid jugador_id/partido_id/signo_pred (id: 
+). No se les calculó puntaje (no son boletas reales de nadie). Convendría revisarlos y borrarlos a mano en Supabase si son basura.||). Aucun score calculé (ce ne sont les bulletins de personne). Il vaudrait mieux les vérifier et les supprimer à la main dans Supabase s’ils sont inutiles.||). No score was calculated (they aren’t anyone’s real slips). It would be worth checking and deleting them by hand in Supabase if they’re junk.
+El guardado de puntos en lote falló y se guardó de a uno como respaldo. Error original: ||L’enregistrement groupé des points a échoué et a été fait un par un en secours. Erreur d’origine : ||The bulk save of points failed and was done one by one as a fallback. Original error: 
+Resultado guardado: ||Résultat enregistré : ||Result saved: 
+Error al guardar: ||Erreur lors de l’enregistrement : ||Error saving: 
+Resetear partido||Réinitialiser le match||Reset match
+Vuelve el partido a 'no disputado': borra el resultado y los puntos ya asignados (funciona aunque ya se haya jugado).||Remet le match à « non disputé » : efface le résultat et les points déjà attribués (fonctionne même si le match a déjà été joué).||Sets the match back to 'not played': deletes the result and points already awarded (works even if it has already been played).
+Reseteando partido…||Réinitialisation du match…||Resetting match…
+Se intentó resetear el partido pero el valor en la base sigue siendo el viejo: ||On a tenté de réinitialiser le match mais la valeur en base est toujours l’ancienne : ||An attempt was made to reset the match but the value in the database is still the old one: 
+Revisar RLS/triggers.||Vérifier RLS/triggers.||Check RLS/triggers.
+ reseteado a no disputado.|| remis à « non disputé ».|| reset to not played.
+Partido ||Match ||Match 
+Modificar horario — ||Modifier l’horaire — ||Change kick-off time — 
+Fecha del partido||Date du match||Match date
+Hora del partido||Heure du match||Match time
+Guardar horario||Enregistrer l’horaire||Save kick-off time
+Guardando horario…||Enregistrement de l’horaire…||Saving kick-off time…
+Se ejecutó el guardado pero el horario en la base sigue distinto: ||L’enregistrement a été exécuté mais l’horaire en base est toujours différent : ||The save ran but the time in the database is still different: 
+Horario actualizado: ||Horaire mis à jour : ||Time updated: 
+Error al actualizar el horario: ||Erreur lors de la mise à jour de l’horaire : ||Error updating the time: 
+No se pudo interpretar fecha/hora del partido||Impossible d’interpréter la date/heure du match||Could not interpret the match date/time
+# ─── admin: jugadores ───
+Crear jugador manualmente||Créer un joueur manuellement||Create player manually
+Nombre||Nom||Name
+Crear jugador (contraseña autogenerada)||Créer le joueur (mot de passe généré automatiquement)||Create player (auto-generated password)
+Completá nombre y usuario.||Renseigne le nom et l’identifiant.||Enter a name and username.
+Ese usuario ya existe.||Cet identifiant existe déjà.||That username already exists.
+Jugador creado. Usuario: ||Joueur créé. Identifiant : ||Player created. Username: 
+ · Contraseña: || · Mot de passe : || · Password: 
+(copiala ahora).||(copie-le maintenant).||(copy it now).
+Error al crear jugador: ||Erreur lors de la création du joueur : ||Error creating player: 
+Resetear lista completa de participantes||Réinitialiser la liste complète des participants||Reset the full list of participants
+La acción es irreversible.||Cette action est irréversible.||This action is irreversible.
+Eliminar TODOS los participantes||Supprimer TOUS les participants||Delete ALL participants
+¿Estás seguro? Esta acción no se puede deshacer.||Tu es sûr ? Cette action est irréversible.||Are you sure? This cannot be undone.
+Sí, eliminar todo||Oui, tout supprimer||Yes, delete everything
+Se ejecutó el borrado pero todavía quedan||La suppression a été exécutée mais il reste encore||The delete ran but there are still
+ jugadores en la base. Revisar RLS (policy de DELETE) o restricciones de foreign key.|| joueurs en base. Vérifier RLS (policy DELETE) ou les contraintes de clé étrangère.|| players in the database. Check RLS (DELETE policy) or foreign key constraints.
+Lista de participantes reseteada.||Liste des participants réinitialisée.||Participant list reset.
+Error al resetear: ||Erreur lors de la réinitialisation : ||Error resetting: 
+Cancelar||Annuler||Cancel
+Marcar a todos como NO pagada la inscripción||Marquer l’inscription de tous comme NON payée||Mark everyone’s registration as NOT paid
+Marcar TODOS como NO pagado||Marquer TOUS comme NON payé||Mark ALL as NOT paid
+Sí, marcar a todos como NO pagado||Oui, marquer tous comme NON payé||Yes, mark everyone as NOT paid
+Se ejecutó la acción pero los jugadores||L’action a été exécutée mais les joueurs||The action ran but the players
+ siguen marcados como pagados en la base. Revisar RLS/triggers.|| sont toujours marqués comme payés en base. Vérifier RLS/triggers.|| are still marked as paid in the database. Check RLS/triggers.
+Todos los jugadores quedaron como NO pagado.||Tous les joueurs sont maintenant NON payés.||All players are now marked as NOT paid.
+Error al actualizar los pagos: ||Erreur lors de la mise à jour des paiements : ||Error updating payments: 
+Para poder cargarle una foto a cada participante, corré una vez en Supabase: ||Pour pouvoir ajouter une photo à chaque participant, exécute une fois dans Supabase : ||To be able to add a photo to each participant, run this once in Supabase: 
+Participantes habilitados para el pozo: ||Participants éligibles pour la cagnotte : ||Participants eligible for the pot: 
+No se pudieron cargar los puntos para el ranking: ||Impossible de charger les points pour le ranking : ||Could not load the points for the ranking: 
+Datos de ||Données de ||Data for 
+ en la pestaña «Meses (Ranking)». Asignalas ahí para que las cards muestren datos del mes.|| dans l’onglet « Mois (Ranking) ». Assigne-les là pour que les cartes affichent les données du mois.|| in the “Months (Ranking)” tab. Assign them there so the cards show the month’s data.
+No hay fechas asignadas a ||Aucune journée assignée à ||No matchdays assigned to 
+Pausado||Suspendu||Paused
+Inscripción paga||Inscription payée||Registration paid
+Sin pagar||Non payé||Unpaid
+Sin Alias/CBU||Sans Alias/CBU||No Alias/CBU
+Cambiar foto||Changer la photo||Change photo
+Foto de ||Photo de ||Photo of 
+La foto no quedó guardada en la base. Revisar RLS (policy de UPDATE).||La photo n’a pas été enregistrée en base. Vérifier RLS (policy UPDATE).||The photo wasn’t saved in the database. Check RLS (UPDATE policy).
+No se pudo guardar la foto: ||Impossible d’enregistrer la photo : ||Could not save the photo: 
+Quitar foto||Retirer la photo||Remove photo
+Inscripción pagada||Inscription payée||Registration paid
+Marcar como NO pagada||Marquer comme NON payée||Mark as NOT paid
+Inscripción NO pagada||Inscription NON payée||Registration NOT paid
+Marcar como pagada (manual)||Marquer comme payée (manuel)||Mark as paid (manual)
+Alias / CBU para transferir el premio||Alias / CBU pour virer le prix||Alias / CBU to transfer the prize
+Todavía no cargó Alias/CBU.||Alias/CBU pas encore renseigné.||Alias/CBU not added yet.
+Corregir Alias/CBU||Corriger l’Alias/CBU||Edit Alias/CBU
+Alias/CBU de ||Alias/CBU de ||Alias/CBU of 
+Visible y habilitado para participar||Visible et autorisé à participer||Visible and enabled to take part
+Ocultar / pausar participante||Masquer / suspendre le participant||Hide / pause participant
+Oculto / pausado (no cuenta para el pozo, no puede jugar)||Masqué / suspendu (ne compte pas pour la cagnotte, ne peut pas jouer)||Hidden / paused (doesn’t count towards the pot, can’t play)
+Guardar cambios||Enregistrer les modifications||Save changes
+Nombre y usuario no pueden quedar vacíos.||Le nom et l’identifiant ne peuvent pas être vides.||Name and username cannot be empty.
+Ese usuario ya lo está usando otro jugador.||Cet identifiant est déjà utilisé par un autre joueur.||That username is already used by another player.
+Datos actualizados.||Données mises à jour.||Details updated.
+Error al actualizar: ||Erreur lors de la mise à jour : ||Error updating: 
+No disponible (se creó/reseteó antes de guardar la contraseña en texto plano). Establecé una nueva abajo para poder verla.||Non disponible (créé/réinitialisé avant l’enregistrement du mot de passe en clair). Définis-en un nouveau ci-dessous pour pouvoir le voir.||Not available (created/reset before passwords were stored in plain text). Set a new one below to be able to see it.
+Establecer esta contraseña||Définir ce mot de passe||Set this password
+Escribí una contraseña.||Saisis un mot de passe.||Enter a password.
+Generar contraseña aleatoria||Générer un mot de passe aléatoire||Generate random password
+¿Eliminar||Supprimer||Delete
+Sí, eliminar||Oui, supprimer||Yes, delete
+sigue en la base. Revisar RLS (policy de DELETE) o FKs.||est toujours en base. Vérifier RLS (policy DELETE) ou les clés étrangères.||is still in the database. Check RLS (DELETE policy) or FKs.
+Se ejecutó el borrado pero||La suppression a été exécutée mais||The delete ran but
+Jugador ||Joueur ||Player 
+Error al eliminar: ||Erreur lors de la suppression : ||Error deleting: 
+Eliminar jugador||Supprimer le joueur||Delete player
+No se pudo listar jugadores: ||Impossible de lister les joueurs : ||Could not list players: 
+Todavía no hay jugadores registrados.||Aucun joueur n’est encore inscrit.||No players registered yet.
+Ver boleta de:||Voir le bulletin de :||View slip of:
+Permitir editar esta boleta como admin||Autoriser la modification de ce bulletin en tant qu’admin||Allow editing this slip as admin
+Asigná cada Fecha (jornada) al mes que corresponda. Esto se usa para mostrar un ranking separado por mes en la página de Ranking, además del ranking general.||Assigne chaque Journée au mois correspondant. Cela sert à afficher un ranking séparé par mois dans la page Ranking, en plus du ranking général.||Assign each Matchday to its corresponding month. This is used to show a separate ranking per month on the Ranking page, in addition to the overall ranking.
+Todavía no hay partidos/fechas cargados en el fixture.||Aucun match/journée n’est encore chargé dans le calendrier.||No matches/matchdays have been loaded into the fixture list yet.
+No se pudo leer la tabla `fecha_mes_map`: ||Impossible de lire la table `fecha_mes_map` : ||Could not read the `fecha_mes_map` table: 
+¿Corriste el SQL que la crea? Revisá||As-tu exécuté le SQL qui la crée ? Vérifie||Did you run the SQL that creates it? Check
+Meses ya usados:||Mois déjà utilisés :||Months already used:
+ → mes|| → mois|| → month
+Ej: Agosto 2026||Ex. : Août 2026||E.g. August 2026
+Guardar asignación de meses||Enregistrer l’assignation des mois||Save month assignment
+Asignación de meses guardada.||Assignation des mois enregistrée.||Month assignment saved.
+# ─── genéricos (fragmentos sueltos) ───
+Error al||Erreur lors de||Error while
+No se pudo||Impossible de||Could not
+Revisar RLS||Vérifier RLS||Check RLS
+Todavía no||Pas encore||Not yet
+# ─── WhatsApp ───
+Mi boleta · Prode Ligue 1 McDonald's||Mon bulletin · Prode Ligue 1 McDonald's||My slip · Ligue 1 McDonald's Prode
+Enviada el ||Envoyé le ||Sent on 
+ hs|| h|| 
+Gana ||Victoire de ||Win for 
+Empate||Match nul||Draw
+ cargados)|| saisis)|| entered)
+Ligue 1 · Fecha ||Ligue 1 · Journée ||Ligue 1 · Matchday 
+Todavía no cargué ningún pronóstico||Je n’ai encore saisi aucun pronostic||I haven’t entered any predictions yet
+ pronósticos cargados|| pronostics saisis|| predictions entered
+Enviar mis pronósticos por WhatsApp||Envoyer mes pronostics par WhatsApp||Send my predictions via WhatsApp
+Total: ||Total : ||Total: 
+# ─── textos propios de Streamlit (inglés → idioma elegido) ───
+Browse files||Parcourir les fichiers||=||Buscar archivos
+Drag and drop file here||Glissez-déposez un fichier ici||=||Arrastrá y soltá un archivo acá
+Press Enter to apply||Appuyez sur Entrée pour valider||=||Presioná Enter para aplicar
+No results||Aucun résultat||=||Sin resultados
+
+Error al conectar con la base de datos: ||Erreur de connexion à la base de données : ||Error connecting to the database: 
+Cargar Resultados||Saisir les résultats||Enter results
+Esto ||Cela ||This 
+elimina TODOS los jugadores y sus pronósticos||supprime TOUS les joueurs et leurs pronostics||deletes ALL players and their predictions
+Pone||Met||Sets
+@a||pour||for
+ los jugadores de una sola vez, en vez de tener que desmarcarlos uno por uno. Útil para arrancar una nueva instancia/mes del Prode desde cero en materia de pagos. No toca el estado de pausado/activo de nadie. Los pagos de Mercado Pago ya registrados quedan como "usados": no vuelven a habilitar a nadie automáticamente.|| les joueurs en une seule fois, au lieu de les décocher un par un. Utile pour repartir de zéro côté paiements sur une nouvelle édition/mois du Prode. Ne modifie pas l’état suspendu/actif de qui que ce soit. Les paiements Mercado Pago déjà enregistrés sont marqués comme « utilisés » : ils ne réactivent plus personne automatiquement.|| players at once, instead of unticking them one by one. Useful for starting a new round/month of the Prode from scratch as far as payments go. It doesn’t touch anyone’s paused/active status. Mercado Pago payments already recorded are marked as “used”: they no longer re-enable anyone automatically.
+¿Confirmás marcar a||Confirmes-tu marquer||Do you confirm marking
+ los jugadores como NO pagada la inscripción? Van a dejar de poder cargar boleta hasta que vuelvan a pagar (o hasta que los marques pagados de nuevo).|| les joueurs comme inscription NON payée ? Ils ne pourront plus remplir de bulletin tant qu’ils n’auront pas payé de nouveau (ou tant que tu ne les remarqueras pas comme payés).|| players as NOT paid? They will no longer be able to fill in a slip until they pay again (or until you mark them as paid again).
+(no del ranking general). Puntos = suma de lo ganado en cada partido de las fechas asignadas a este mes en la pestaña «Meses» (1 por acertar el signo, 3 por el marcador exacto). Solo entran jugadores con inscripción paga y activos. Mismos puntos = misma posición (1°, 2°, 2°, 4°…).||(pas du ranking général). Points = somme des points gagnés à chaque match des journées assignées à ce mois dans l’onglet « Mois » (1 pour le bon résultat, 3 pour le score exact). Seuls les joueurs inscrits payants et actifs comptent. Mêmes points = même position (1er, 2e, 2e, 4e…).||(not the overall ranking). Points = sum of what was won in each match of the matchdays assigned to this month in the “Months” tab (1 for the correct outcome, 3 for the exact score). Only paid-up, active players count. Same points = same position (1st, 2nd, 2nd, 4th…).
+Con service_role esto descarta RLS. Revisar: ¿el 'id' que usa esta fila realmente existe en la tabla? ¿hay un trigger en 'partidos' que revierte el cambio? ¿la app está apuntando a otro proyecto/URL de Supabase distinto al que estás mirando en el dashboard?||Avec service_role, RLS est exclu. Vérifier : l’« id » de cette ligne existe-t-il vraiment dans la table ? Y a-t-il un trigger sur « partidos » qui annule la modification ? L’app pointe-t-elle vers un autre projet/URL Supabase que celui que tu regardes dans le dashboard ?||With service_role this rules out RLS. Check: does the 'id' used by this row really exist in the table? Is there a trigger on 'partidos' reverting the change? Is the app pointing to a different Supabase project/URL from the one you’re looking at in the dashboard?
+Datos de||Données de||Data for
+# ─── agregados del archivo nuevo (login, RANKING, posiciones, boleta) ───
+BIENVENIDO||BIENVENUE||WELCOME
+DE VUELTA||DE RETOUR||BACK
+Ingresar como||Se connecter en tant que||Log in as
+tu usuario||ton identifiant||your username
+¿Todavía no tenés cuenta?||Pas encore de compte ?||Don’t have an account yet?
+¿Ya tenés cuenta?||Tu as déjà un compte ?||Already have an account?
+CREÁ||CRÉE||CREATE
+TU CUENTA||TON COMPTE||YOUR ACCOUNT
+TU PASE AL PRODE||TON PASS POUR LE PRODE||YOUR PASS TO THE PRODE
+Nombre y apellido||Prénom et nom||First name and surname
+sin espacios||sans espaces||no spaces
+POSICIONES||CLASSEMENT||STANDINGS
+RANKING DE PARTICIPANTES||RANKING DES PARTICIPANTS||PARTICIPANTS’ RANKING
+Participante||Participant||Participant
+Todavía no hay participantes||Aucun participant pour l’instant||No participants yet
+1 punto||1 point||1 point
+ si acertás el signo (Local / Empate / Visitante). || si tu trouves le résultat (Domicile / Nul / Extérieur). || if you get the outcome right (Home / Draw / Away). 
+3 puntos en total||3 points au total||3 points in total
+ si acertás el resultado exacto.|| si tu trouves le score exact.|| if you get the exact score right.
+CERRADO||CLÔTURÉ||CLOSED
+Signo acertado: 1 pt||Résultat juste : 1 pt||Correct outcome: 1 pt
+Marcador exacto: 3 pts||Score exact : 3 pts||Exact score: 3 pts
+MI||MON||MY
+Local||Domicile||Home
+Visitante||Extérieur||Away
+Boletas||Bulletins||Slips
+Ranking y puntos del mes||Ranking et points du mois||Ranking and points this month
+# ─── palabras sueltas (respaldo para cualquier texto no cubierto arriba) ───
+pronósticos||pronostics||predictions
+pronóstico||pronostic||prediction
+partido||match||match
+jugadores||joueurs||players
+jugador||joueur||player
+resultados||résultats||results
+resultado||résultat||result
+marcador||score||score
+signo||résultat||outcome
+puntos||points||points
+punto||point||point
+fechas||journées||matchdays
+fecha||journée||matchday
+meses||mois||months
+mes||mois||month
+participantes||participants||participants
+participante||participant||participant
+aciertos||pronostics justes||correct picks
+guardado||enregistré||saved
+guardar||enregistrer||save
+cargados||saisis||entered
+cargado||saisi||entered
+cargar||saisir||enter
+borrar||effacer||delete
+eliminar||supprimer||delete
+cuenta||compte||account
+La operación no respondió en ||L’opération n’a pas répondu en ||The operation did not respond within 
+s (se abandonó la espera para no colgar la página).||s (attente abandonnée pour ne pas bloquer la page).||s (waiting was abandoned so the page would not hang).
+Ya pagué, verificar ahora||J’ai payé, vérifier maintenant||I’ve paid, check now'''
+
+
+@st.cache_data(show_spinner=False)
+def _i18n_tabla(lang):
+    """Diccionario del idioma `lang` → {"exact": [...], "ci": [...], "node": {...}}."""
+    idx = {"fr": 1, "en": 2, "es": 3}[lang]
+    exact, ci, node = [], [], {}
+    for ln in _I18N_TXT.split("\n"):
+        if not ln.strip() or ln.lstrip().startswith("#"):
+            continue
+        p = ln.split("||")
+        if len(p) < 3:
+            continue
+        clave = p[0]
+        val = p[idx] if len(p) > idx else None
+        if val is None or val == "=":
+            continue
+        if clave.startswith("@"):
+            node[clave[1:]] = val
+        elif clave.startswith("!"):
+            exact.append([clave[1:], val])
+        else:
+            ci.append([clave, val])
+    return {"exact": exact, "ci": ci, "node": node, "lang": lang}
+
+
+@st.cache_resource(show_spinner=False)
+def _i18n_regex(lang):
+    t = _i18n_tabla(lang)
+
+    def pat(k):
+        a = r"(?<!\w)" if k[:1].isalnum() else ""
+        b = r"(?!\w)" if k[-1:].isalnum() else ""
+        return a + _re_i18n.escape(k) + b
+
+    def build(lst, fl):
+        if not lst:
+            return None
+        return _re_i18n.compile("|".join(pat(k) for k, _ in sorted(lst, key=lambda e: -len(e[0]))), fl)
+
+    return (
+        build(t["ci"], _re_i18n.I), build(t["exact"], 0),
+        {k: v for k, v in t["ci"]}, {k.lower(): (v.lower() if len(k) > 1 and k == k.upper() and k != k.lower() else v) for k, v in t["ci"]},
+        {k: v for k, v in t["exact"]},
+    )
+
+
+def _i18n_aplicar(texto, lang=None):
+    """Traduce un texto del lado del servidor (p. ej. el mensaje de WhatsApp)."""
+    lang = lang or st.session_state.get("lang", LANG_DEFECTO)
+    texto = str(texto)
+    rx_ci, rx_ex, cs, lo, ex = _i18n_regex(lang)
+    t = _i18n_tabla(lang)
+
+    def cb(m):
+        s = m.group(0)
+        if s in cs:
+            return cs[s]
+        v = lo.get(s.lower())
+        if v is None:
+            return s
+        if len(s) > 1 and s == s.upper() and s != s.lower():
+            return v.upper()
+        c = s[:1]
+        if c != c.lower():
+            return v[:1].upper() + v[1:]
+        if c != c.upper():
+            return v[:1].lower() + v[1:]
+        return v
+
+    if rx_ci:
+        texto = rx_ci.sub(cb, texto)
+    if rx_ex:
+        texto = rx_ex.sub(lambda m: ex.get(m.group(0), m.group(0)), texto)
+    return texto
+
+
+# Traductor del navegador (se inyecta en la página principal; observa el DOM y
+# traduce textos, placeholders, tooltips y opciones de los desplegables).
+_I18N_JS = r"""
+(function () {
+  var D = __DATA__, W = window, doc = document, L = D.lang;
+  try { if (W.__l1i18n) W.__l1i18n.stop(); } catch (e) {}
+  var ALNUM = '\\p{L}\\p{N}_';
+  function esc(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+  function isAl(c) { return /[\p{L}\p{N}_]/u.test(c); }
+  function pat(k, nolb) {
+    return ((!nolb && isAl(k.charAt(0))) ? '(?<![' + ALNUM + '])' : '') + esc(k) +
+           (isAl(k.charAt(k.length - 1)) ? '(?![' + ALNUM + '])' : '');
+  }
+  function build(list, fl, nolb) {
+    if (!list.length) return null;
+    var s = list.slice().sort(function (a, b) { return b[0].length - a[0].length; });
+    return new RegExp(s.map(function (e) { return pat(e[0], nolb); }).join('|'), fl);
+  }
+  try { doc.documentElement.setAttribute('lang', L === 'en' ? 'en-GB' : L); } catch (e) {}
+  var RX_CI, RX_EX;
+  try { RX_CI = build(D.ci, 'giu'); RX_EX = build(D.exact, 'gu'); }
+  catch (e) { RX_CI = build(D.ci, 'giu', true); RX_EX = build(D.exact, 'gu', true); }
+  var cs = {}, lo = {}, ex = {};
+  D.ci.forEach(function (e) { cs[e[0]] = e[1]; lo[e[0].toLowerCase()] = (e[0].length > 1 && e[0] === e[0].toUpperCase() && e[0] !== e[0].toLowerCase()) ? e[1].toLowerCase() : e[1]; });
+  D.exact.forEach(function (e) { ex[e[0]] = e[1]; });
+  var has = Object.prototype.hasOwnProperty;
+  function cb(m) {
+    if (has.call(cs, m)) return cs[m];
+    var v = lo[m.toLowerCase()];
+    if (v === undefined) return m;
+    if (m.length > 1 && m === m.toUpperCase() && m !== m.toLowerCase()) return v.toUpperCase();
+    var c = m.charAt(0);
+    if (c !== c.toLowerCase()) return v.charAt(0).toUpperCase() + v.slice(1);
+    if (c !== c.toUpperCase()) return v.charAt(0).toLowerCase() + v.slice(1);
+    return v;
+  }
+  function hora(s) {
+    return s.replace(/(\d{1,2})(?::(\d{2}))?\s?(AM|PM)\b/g, function (m, h, mi, ap) {
+      h = parseInt(h, 10); mi = mi || '00';
+      if (L === 'en') return h + (mi === '00' ? '' : ':' + mi) + ap.toLowerCase();
+      var H = ap === 'PM' ? (h % 12) + 12 : (h % 12);
+      if (L === 'fr') return H + 'h' + (mi === '00' ? '' : mi);
+      return (H < 10 ? '0' : '') + H + ':' + mi;
+    });
+  }
+  function tr(s) {
+    if (!s) return s;
+    var t = s.trim();
+    if (!t) return s;
+    if (has.call(D.node, t)) return s.replace(t, D.node[t]);
+    var o = s;
+    var m1 = /^(\s*)de (\d+)(\s*)$/.exec(o);
+    if (m1) { return m1[1] + (L === 'fr' ? 'sur ' : L === 'en' ? 'of ' : 'de ') + m1[2] + m1[3]; }
+    o = o.replace(/^F(\d+) · /, function (m, n) { return (L === 'fr' ? 'J' : L === 'en' ? 'MD' : 'F') + n + ' · '; });
+    o = hora(o);
+    if (RX_CI) o = o.replace(RX_CI, cb);
+    if (RX_EX) o = o.replace(RX_EX, function (m) { return ex[m] !== undefined ? ex[m] : m; });
+    return o;
+  }
+  var OR = W.__l1or || (W.__l1or = new WeakMap());
+  var OA = W.__l1oa || (W.__l1oa = new WeakMap());
+  var ATTRS = ['placeholder', 'title', 'aria-label', 'alt'];
+  function doText(n) {
+    var v = n.nodeValue; if (v == null) return;
+    var p = n.parentNode; if (!p) return;
+    var tg = p.nodeName;
+    if (tg === 'SCRIPT' || tg === 'STYLE' || tg === 'TEXTAREA' || tg === 'NOSCRIPT' || tg === 'CODE' || tg === 'PRE') return;
+    var rec = OR.get(n), src = v;
+    if (rec && rec.out === v) src = rec.src;
+    var o = tr(src);
+    if (o !== v) n.nodeValue = o;
+    OR.set(n, { src: src, out: o });
+  }
+  function doEl(el) {
+    for (var i = 0; i < ATTRS.length; i++) {
+      var a = ATTRS[i];
+      if (!el.hasAttribute || !el.hasAttribute(a)) continue;
+      var v = el.getAttribute(a), all = OA.get(el) || {}, rec = all[a];
+      var src = (rec && rec.out === v) ? rec.src : v;
+      var o = tr(src);
+      if (o !== v) el.setAttribute(a, o);
+      all[a] = { src: src, out: o }; OA.set(el, all);
+    }
+  }
+  function walk(root) {
+    if (root.nodeType === 3) { doText(root); return; }
+    if (root.nodeType !== 1) return;
+    if (root.nodeName === 'SCRIPT' || root.nodeName === 'STYLE') return;
+    doEl(root);
+    var tw = doc.createTreeWalker(root, 5, null), n;
+    while ((n = tw.nextNode())) { if (n.nodeType === 3) doText(n); else doEl(n); }
+  }
+  var queue = new Set(), pending = false;
+  function flush() {
+    pending = false;
+    var q = Array.from(queue); queue.clear();
+    q.forEach(function (n) { walk(n); });
+    mo.takeRecords();
+  }
+  var mo = new MutationObserver(function (muts) {
+    muts.forEach(function (m) {
+      if (m.type === 'childList') m.addedNodes.forEach(function (n) { queue.add(n); });
+      else queue.add(m.target);
+    });
+    if (!pending) { pending = true; Promise.resolve().then(flush); }
+  });
+  W.__l1i18n = { stop: function () { try { mo.disconnect(); } catch (e) {} } };
+  walk(doc.body);
+  mo.observe(doc.body, { childList: true, subtree: true, characterData: true,
+                         attributes: true, attributeFilter: ATTRS });
+})();
+"""
+
+
+def _i18n_inyectar():
+    """Inyecta el traductor del navegador (una vez por corrida del script)."""
+    datos = _i18n_tabla(st.session_state["lang"])
+    js = _I18N_JS.replace("__DATA__", json.dumps(datos, ensure_ascii=False))
+    lit = json.dumps(js).replace("</", "<\\/")
+    components.html(
+        "<script>(function(){try{var d=window.parent.document;var o=d.getElementById('l1-i18n-js');"
+        "if(o)o.remove();var s=d.createElement('script');s.id='l1-i18n-js';"
+        "s.textContent=" + lit + ";d.head.appendChild(s);}catch(e){}})();</script>",
+        height=0,
+    )
+
+
+if "lang" not in st.session_state:
+    _q_lang = st.query_params.get("lang")
+    st.session_state["lang"] = _q_lang if _q_lang in _IDIOMAS else LANG_DEFECTO
+
+
+def _set_lang(cod):
+    st.session_state["lang"] = cod
+    try:
+        st.query_params["lang"] = cod
+    except Exception:
+        pass
+
+
+# Banderas vectoriales: Francia, Inglaterra (cruz de San Jorge) y Argentina (Sol de Mayo)
+_FLAGS_SVG = {
+    "fr": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 20"><rect width="10" height="20" fill="#0055A4"/>'
+          '<rect x="10" width="10" height="20" fill="#FFFFFF"/><rect x="20" width="10" height="20" fill="#EF4135"/></svg>',
+    "en": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 20"><rect width="30" height="20" fill="#FFFFFF"/>'
+          '<rect x="12.5" width="5" height="20" fill="#CE1124"/><rect y="7.5" width="30" height="5" fill="#CE1124"/></svg>',
+    "es": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 20"><rect width="30" height="20" fill="#74ACDF"/>'
+          '<rect y="6.67" width="30" height="6.66" fill="#FFFFFF"/><circle cx="15" cy="10" r="2.1" fill="#F6B40E"/>'
+          '<g stroke="#F6B40E" stroke-width=".55" stroke-linecap="round">'
+          '<path d="M18 10h1M17.12 7.88l.71-.71M15 7V6M12.88 7.88l-.71-.71M12 10h-1M12.88 12.12l-.71.71M15 13v1M17.12 12.12l.71.71"/>'
+          '</g></svg>',
+}
+_FLAGS_URI = {k: "data:image/svg+xml;base64," + base64.b64encode(v.encode()).decode() for k, v in _FLAGS_SVG.items()}
+_CHEVRON_LANG = (
+    '<svg class="l1-dd-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#fff" '
+    'stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 9 12 16 19 9"/></svg>'
+)
+
+
+def _l1_menu_idioma():
+    """Menú de idioma (PC): recuadro blur con la bandera actual; al pasar el mouse
+    se pone rosa, destella y despliega una card blur con las 3 banderas."""
+    lang = st.session_state["lang"]
+    with st.container(key="l1_lang"):
+        st.markdown(
+            '<div class="l1-lg-btn"><span class="l1-dd-shine"></span>'
+            f'<img class="l1-flag" src="{_FLAGS_URI[lang]}" alt="">'
+            f'<span class="l1-lg-abrev">{_IDIOMAS[lang][0]}</span>{_CHEVRON_LANG}</div>',
+            unsafe_allow_html=True,
+        )
+        with st.container(key="l1_lang_panel"):
+            for cod, (_, nombre) in _IDIOMAS.items():
+                activo = "on_" if lang == cod else ""
+                st.button(nombre, key=f"l1_lg_{activo}{cod}", on_click=_set_lang, args=(cod,))
+
+
+def _l1_menu_idioma_movil():
+    """Mismos 3 idiomas dentro del menú ⋮ (celular)."""
+    lang = st.session_state["lang"]
+    for cod, (_, nombre) in _IDIOMAS.items():
+        activo = "on_" if lang == cod else ""
+        st.button(nombre, key=f"l1_mnav_lg_{activo}{cod}", on_click=_set_lang, args=(cod,))
+
+
+_css_flags = "".join(
+    f'[class*="st-key-l1_lg_{c}"] button p::before, [class*="st-key-l1_lg_on_{c}"] button p::before, '
+    f'[class*="st-key-l1_mnav_lg_{c}"] button p::before, [class*="st-key-l1_mnav_lg_on_{c}"] button p::before '
+    f'{{ background-image: url("{_FLAGS_URI[c]}") !important; }}\n'
+    for c in _IDIOMAS
+)
+
+st.markdown(
+    """
+    <style>
+    /* ── Menú de idioma: recuadro blur + card blur con banderas ── */
+    .st-key-l1_lang { position: relative; flex: 0 0 auto !important; margin-right: 18px; z-index: 70; }
+    .l1-lg-btn { position: relative; overflow: hidden; height: 40px; display: flex; align-items: center; gap: 8px;
+        padding: 0 12px; border-radius: 10px; cursor: pointer; color: #fff;
+        background: rgba(255,255,255,.10); border: 1px solid rgba(255,255,255,.25);
+        -webkit-backdrop-filter: blur(10px) saturate(140%); backdrop-filter: blur(10px) saturate(140%);
+        box-shadow: 0 4px 18px rgba(0,0,0,.25);
+        transition: background .25s, border-color .25s, box-shadow .25s; }
+    .l1-lg-btn .l1-dd-ico { position: relative; z-index: 2; transition: transform .3s ease; }
+    .l1-flag { position: relative; z-index: 2; width: 26px; height: 17px; border-radius: 3px; display: block;
+        box-shadow: 0 0 0 1px rgba(255,255,255,.35), 0 2px 6px rgba(0,0,0,.4); }
+    .l1-lg-abrev { position: relative; z-index: 2; font: 800 19px/1 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif;
+        letter-spacing: .5px; }
+    .st-key-l1_lang:hover .l1-lg-btn, .st-key-l1_lang:focus-within .l1-lg-btn {
+        background: rgba(255,128,225,.88); border-color: #FF80E1; box-shadow: 0 0 22px rgba(255,128,225,.65); }
+    .st-key-l1_lang:hover .l1-dd-ico, .st-key-l1_lang:focus-within .l1-dd-ico { transform: rotate(180deg); }
+    .st-key-l1_lang:hover .l1-dd-shine, .st-key-l1_lang:focus-within .l1-dd-shine { animation: l1-destello .8s ease; }
+    .st-key-l1_lang_panel { position: absolute !important; top: 100%; right: 0; min-width: 200px; z-index: 80;
+        padding: 14px 8px 8px !important; gap: 2px !important; border-radius: 14px; box-sizing: border-box;
+        background: rgba(24,24,23,.72); border: 1px solid rgba(255,255,255,.2);
+        -webkit-backdrop-filter: blur(16px) saturate(150%); backdrop-filter: blur(16px) saturate(150%);
+        box-shadow: 0 18px 44px rgba(0,0,0,.55);
+        opacity: 0; visibility: hidden; transform: translateY(-8px);
+        transition: opacity .25s, transform .25s, visibility .25s; }
+    .st-key-l1_lang:hover .st-key-l1_lang_panel, .st-key-l1_lang:focus-within .st-key-l1_lang_panel {
+        opacity: 1; visibility: visible; transform: none; }
+    [class*="st-key-l1_lg_"] button, [class*="st-key-l1_lg_"] button:hover, [class*="st-key-l1_lg_"] button:focus,
+    [class*="st-key-l1_mnav_lg_"] button, [class*="st-key-l1_mnav_lg_"] button:hover, [class*="st-key-l1_mnav_lg_"] button:focus {
+        background: transparent !important; border: 0 !important; box-shadow: none !important;
+        justify-content: flex-start !important; width: 100% !important; padding: 9px 12px !important;
+        border-radius: 10px !important; min-height: 0 !important; }
+    [class*="st-key-l1_lg_"] button p, [class*="st-key-l1_mnav_lg_"] button p {
+        font: 700 20px/1 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif !important; color: #fff !important;
+        display: inline-flex; align-items: center; margin: 0; white-space: nowrap; }
+    [class*="st-key-l1_lg_"] button p::before, [class*="st-key-l1_mnav_lg_"] button p::before {
+        content: ""; width: 28px; height: 19px; margin-right: 12px; border-radius: 3px; flex: 0 0 auto;
+        background-size: cover; background-position: center; background-repeat: no-repeat;
+        box-shadow: 0 0 0 1px rgba(255,255,255,.3), 0 2px 6px rgba(0,0,0,.4); opacity: 1; transform: none; }
+    [class*="st-key-l1_lg_"] button:hover, [class*="st-key-l1_mnav_lg_"] button:hover { background: rgba(255,128,225,.18) !important; }
+    [class*="st-key-l1_lg_"] button:hover p, [class*="st-key-l1_mnav_lg_"] button:hover p { color: #FF80E1 !important; }
+    [class*="st-key-l1_lg_on_"] button, [class*="st-key-l1_mnav_lg_on_"] button {
+        background: rgba(255,128,225,.14) !important; box-shadow: inset 3px 0 0 #FF80E1 !important; }
+    __FLAGS__
+    @media (max-width: 760px) { .st-key-l1_lang { display: none !important; } }
+    </style>
+    """.replace("__FLAGS__", _css_flags),
+    unsafe_allow_html=True,
+)
+
+
 _l1_slot = st.container(key="l1_top")
 
 try:
@@ -3261,7 +4022,7 @@ def _texto_whatsapp_pronosticos(nombre, pron, por_zona, zonas_orden):
         else:
             bloques.pop()
         texto, _ = _armar(bloques)
-    return texto
+    return _i18n_aplicar(texto)
 
 
 def _boton_whatsapp_flotante(nombre, pron, por_zona, zonas_orden):
@@ -3965,6 +4726,8 @@ with _l1_slot:
             _ir_boleta = st.button("FACTURE NUMÉRIQUE", key="l1_nav_fact")
             _ir_rank = st.button("RANKING", key="l1_nav_rank")
 
+        _l1_menu_idioma()  # 🇫🇷 / 🏴 / 🇦🇷 — idioma de toda la app
+
         if st.session_state.es_admin:
             if st.button("SALIR", key="l1_b1_salir"):
                 _cerrar_sesion()
@@ -3993,6 +4756,9 @@ with _l1_slot:
                     _ir_boleta_m = True
                 if st.button("RANKING", key="l1_mnav_rank"):
                     _ir_rank_m = True
+                _l1_menu_idioma_movil()
+
+    _i18n_inyectar()  # traduce toda la página al idioma elegido
 
     if _ir_rank or _ir_rank_m:
         _l1_ir_a_ranking()
@@ -4201,79 +4967,6 @@ def _l1_ranking_html(jid=None):
     )
 
 
-
-# ══════════════════════════════════════════════════════════════════════════
-# VIDEOS / HIGHLIGHTS — tercer desplegable (lado derecho en PC).
-# Para agregar videos, pegá más líneas en la lista de abajo:
-#   {"titulo": "Toulouse 2-0 PSG · Resumen", "url": "https://www.youtube.com/watch?v=XXXXXXXXXXX"}
-# - Si el link es de YouTube, la miniatura se arma sola.
-# - Si es de ligue1.com (u otra web), podés sumar "thumb": "https://...jpg" (opcional).
-# - "partido" es opcional (ej. "Fecha 13") y se muestra debajo del título.
-# Al tocar un video se abre en una pestaña nueva.
-# ══════════════════════════════════════════════════════════════════════════
-_L1_VIDEOS = [
-    # {"titulo": "Título del video", "url": "https://www.youtube.com/watch?v=...", "partido": "Fecha 13"},
-]
-_L1_VIDEOS_WEB = "https://ligue1.com/fr/videos"
-_L1_VIDEOS_YT = "https://www.youtube.com/results?search_query=Ligue+1+McDonald%27s+r%C3%A9sum%C3%A9+buts"
-
-
-def _l1_yt_id(url):
-    """Id de un link de YouTube (watch?v=, youtu.be/, shorts/, embed/) o None."""
-    m = re.search(r"(?:youtube\.com/(?:watch\?(?:.*&)?v=|shorts/|embed/|live/)|youtu\.be/)([A-Za-z0-9_-]{11})", str(url or ""))
-    return m.group(1) if m else None
-
-
-def _l1_videos_html():
-    e = lambda x: _html.escape(str(x or ""), quote=True)
-    play = (
-        '<svg viewBox="0 0 24 24" width="22" height="22" fill="#fff" aria-hidden="true">'
-        '<path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>'
-    )
-    filas = []
-    for v in _L1_VIDEOS:
-        url = str(v.get("url") or "").strip()
-        if not url.lower().startswith(("http://", "https://")):
-            continue
-        yt = _l1_yt_id(url)
-        thumb = v.get("thumb") or (f"https://i.ytimg.com/vi/{yt}/hqdefault.jpg" if yt else "")
-        fuente = "YOUTUBE" if yt else ("LIGUE1.COM" if "ligue1.com" in url.lower() else "WEB")
-        img = f'<img src="{e(thumb)}" alt="" loading="lazy">' if thumb else ""
-        sub = f'<span class="l1-vd-src">{fuente}</span>' + (f'<span class="l1-vd-par">{e(v.get("partido"))}</span>' if v.get("partido") else "")
-        filas.append(
-            f'<a class="l1-vd-row" href="{e(url)}" target="_blank" rel="noopener noreferrer">'
-            f'<span class="l1-vd-th">{img}<span class="l1-vd-play">{play}</span></span>'
-            f'<span class="l1-vd-tx"><b>{e(v.get("titulo") or "Video")}</b><span class="l1-vd-sub">{sub}</span></span></a>'
-        )
-    if not filas:
-        filas = [
-            f'<a class="l1-vd-row" href="{_L1_VIDEOS_WEB}" target="_blank" rel="noopener noreferrer">'
-            f'<span class="l1-vd-th"><span class="l1-vd-play">{play}</span></span>'
-            '<span class="l1-vd-tx"><b>Todos los goles y resúmenes de la Ligue 1</b>'
-            '<span class="l1-vd-sub"><span class="l1-vd-src">LIGUE1.COM</span></span></span></a>',
-            f'<a class="l1-vd-row" href="{_L1_VIDEOS_YT}" target="_blank" rel="noopener noreferrer">'
-            f'<span class="l1-vd-th"><span class="l1-vd-play">{play}</span></span>'
-            '<span class="l1-vd-tx"><b>Highlights de la fecha en YouTube</b>'
-            '<span class="l1-vd-sub"><span class="l1-vd-src">YOUTUBE</span></span></span></a>',
-        ]
-    chevron = (
-        '<svg class="l1-dd-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" '
-        'stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">'
-        '<polyline points="5 9 12 16 19 9"/></svg>'
-    )
-    return (
-        '<div class="l1-dd l1-dd-vd" id="videos" tabindex="0">'
-        f'<div class="l1-dd-btn"><span class="l1-dd-shine"></span><span class="l1-dd-lbl">VIDEOS</span>{chevron}</div>'
-        '<div class="l1-pos l1-vd">'
-        '<div class="l1-pos-top"><div class="l1-pos-title">HIGHLIGHTS</div></div>'
-        f'<div class="l1-vd-body">{"".join(filas)}</div>'
-        '<div class="l1-vd-pie">'
-        f'<a href="{_L1_VIDEOS_WEB}" target="_blank" rel="noopener noreferrer">LIGUE1.COM · VIDÉOS</a>'
-        f'<a href="{_L1_VIDEOS_YT}" target="_blank" rel="noopener noreferrer">YOUTUBE</a>'
-        "</div></div></div>"
-    )
-
-
 st.markdown(
     """
     <style>
@@ -4290,40 +4983,13 @@ st.markdown(
     .l1-rk-nota { padding: 11px 14px 13px; background: #1B1B1A; border-top: 1px solid rgba(255,255,255,.08);
         font: 700 14px/1.25 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif; color: #8FA3AD; }
     .l1-rk-nota b { color: #FF80E1; }
-    /* VIDEOS: tercera card, pegada al borde derecho en PC */
-    @media (min-width: 1100px) { .l1-dds .l1-dd-vd { margin-left: auto; } }
-    .l1-vd-body { max-height: 380px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #FF80E1 #1B1B1A; }
-    .l1-vd-row { display: flex; gap: 12px; align-items: center; padding: 10px 14px; text-decoration: none !important;
-        background: #21211F; transition: background .2s; }
-    .l1-vd-row:nth-child(even) { background: #262625; }
-    .l1-vd-row:hover { background: #2E2E2B; box-shadow: inset 3px 0 0 #FF80E1; }
-    .l1-vd-th { position: relative; flex: 0 0 104px; width: 104px; height: 58px; border-radius: 8px; overflow: hidden;
-        background: radial-gradient(circle at 20% 0%, rgba(255,128,225,.45), transparent 65%), #1B1B1A;
-        border: 1px solid rgba(255,255,255,.08); }
-    .l1-vd-th img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-    .l1-vd-play { position: absolute; inset: 0; display: grid; place-items: center; }
-    .l1-vd-play svg { width: 30px; height: 30px; padding: 6px; box-sizing: border-box; border-radius: 50%;
-        background: rgba(255,128,225,.92); fill: #0E0E0E; transition: transform .2s; }
-    .l1-vd-row:hover .l1-vd-play svg { transform: scale(1.14); }
-    .l1-vd-tx { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-    .l1-vd-tx b { font: 700 16px/1.1 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif; color: #F7F7F6;
-        display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-    .l1-vd-sub { display: flex; align-items: center; gap: 8px; }
-    .l1-vd-src { font: 800 12px/1 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif; letter-spacing: .5px;
-        padding: 3px 7px; border-radius: 999px; background: #FF80E1; color: #0E0E0E; }
-    .l1-vd-par { font: 700 14px/1 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif; color: #8FA3AD; }
-    .l1-vd-pie { display: flex; gap: 8px; padding: 10px 12px 12px; background: #1B1B1A; border-top: 1px solid rgba(255,255,255,.08); }
-    .l1-vd-pie a { flex: 1; text-align: center; padding: 9px 6px; border-radius: 8px; text-decoration: none !important;
-        border: 1px solid rgba(255,255,255,.14); color: #E8E6E1 !important;
-        font: 700 14px/1 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif; letter-spacing: .4px; transition: border-color .2s, color .2s; }
-    .l1-vd-pie a:hover { border-color: #FF80E1; color: #FF80E1 !important; }
     @media (max-width: 760px) { .l1-dds .l1-dd { width: 100%; } .l1-dds .l1-pos { max-width: 100%; } }
     </style>
     """,
     unsafe_allow_html=True,
 )
 st.markdown(
-    '<div class="l1-dds">' + _l1_tabla_html() + _l1_ranking_html(st.session_state.jugador_id) + _l1_videos_html() + "</div>",
+    '<div class="l1-dds">' + _l1_tabla_html() + _l1_ranking_html(st.session_state.jugador_id) + "</div>",
     unsafe_allow_html=True,
 )
 
