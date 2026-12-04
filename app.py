@@ -2573,11 +2573,12 @@ st.markdown(
     [class*="st-key-l1_mnav"] button:hover p { color: #FF80E1 !important; }
 
     /* Botones LOGIN / PASS: paralelogramo relleno + gemelo con borde */
-    [class*="st-key-l1_b1"], [class*="st-key-l1_b2"] { width: 137px !important; flex: 0 0 137px !important; }
+    .st-key-l1_header { --l1-bw: 82px; }
+    [class*="st-key-l1_b1"], [class*="st-key-l1_b2"] { width: calc(var(--l1-bw) * 2 + 15px) !important; flex: 0 0 calc(var(--l1-bw) * 2 + 15px) !important; }
     [class*="st-key-l1_b1"] { margin-right: 25px; }
     [class*="st-key-l1_b1"] button, [class*="st-key-l1_b2"] button, .l1-chip {
         position: relative; display: flex; align-items: center; justify-content: center;
-        width: 61px; min-width: 0; height: 40px; min-height: 0; padding: 0; margin: 0;
+        width: var(--l1-bw); min-width: 0; height: 40px; min-height: 0; padding: 0; margin: 0;
         border: 0 !important; border-radius: 3px; box-shadow: none !important;
         transform: skewX(-15deg); overflow: visible; line-height: 1;
     }
@@ -2588,7 +2589,7 @@ st.markdown(
     .l1-chip { background: #EDDECB !important; top: 5px; }
     [class*="st-key-l1_b1"] button:hover, [class*="st-key-l1_b2"] button:hover { filter: brightness(1.08); }
     [class*="st-key-l1_b1"] button::after, [class*="st-key-l1_b2"] button::after, .l1-chip::after {
-        content: ""; position: absolute; left: 76px; top: 1px; width: 61px; height: 40px;
+        content: ""; position: absolute; left: calc(var(--l1-bw) + 15px); top: 1px; width: var(--l1-bw); height: 40px;
         box-sizing: border-box; border: 2px solid #005FFF; border-radius: 3px; pointer-events: none;
     }
     [class*="st-key-l1_b2"] button::after, .l1-chip::after { border-color: #FF011A; }
@@ -2674,21 +2675,23 @@ st.markdown(
     /* Menú de la izquierda (CALENDAR / FACTURE / RANKING) → pasa al desplegable ⋮
        cuando no entra: así nunca se encima con LOGIN / PASS. (!important porque
        `.st-key-l1_left > *` fuerza display:flex.) */
-    @media (max-width: 1340px) {
+    @media (max-width: 1420px) {
         .l1-nav, [class*="st-key-l1_nav"], .st-key-l1_left > [class*="st-key-l1_nav"] { display: none !important; }
         .st-key-l1_menu_movil { display: block !important; margin-left: 22px !important; width: 30px !important;
             flex: 0 0 30px !important; position: relative; z-index: 5; }
     }
     @media (max-width: 940px) {
         [class*="st-key-l1_b1"] button::after, [class*="st-key-l1_b2"] button::after, .l1-chip::after { display: none; }
-        [class*="st-key-l1_b1"], [class*="st-key-l1_b2"] { width: 66px !important; flex: 0 0 66px !important; }
+        .st-key-l1_header { --l1-bw: 80px; }
+        [class*="st-key-l1_b1"], [class*="st-key-l1_b2"] { width: var(--l1-bw) !important; flex: 0 0 var(--l1-bw) !important; }
         [class*="st-key-l1_b1"] { margin-right: 14px !important; }
     }
 
     @media (max-width: 760px) {
         .st-key-l1_header { padding: 0 12px 0 14px; }
-        [class*="st-key-l1_b1"], [class*="st-key-l1_b2"] { width: 66px !important; flex: 0 0 66px !important; }
-        [class*="st-key-l1_b1"] { margin-right: 14px !important; }
+        .st-key-l1_header { --l1-bw: 76px; }
+        [class*="st-key-l1_b1"], [class*="st-key-l1_b2"] { width: var(--l1-bw) !important; flex: 0 0 var(--l1-bw) !important; }
+        [class*="st-key-l1_b1"] { margin-right: 12px !important; }
         .st-key-l1_left > *:first-child { flex: 0 0 96px !important; width: 96px !important; min-width: 96px !important; }
         .l1-left, .l1-logo { width: 96px !important; min-width: 96px !important; flex: 0 0 96px !important; }
         [class*="st-key-l1_b1"] button::after, [class*="st-key-l1_b2"] button::after, .l1-chip::after { display: none; }
@@ -3073,6 +3076,12 @@ No results||Aucun résultat||=||Sin resultados
 
 Error al conectar con la base de datos: ||Erreur de connexion à la base de données : ||Error connecting to the database: 
 Cargar Resultados||Saisir les résultats||Enter results
+VIDEOS OFICIALES||VIDÉOS OFFICIELLES||OFFICIAL VIDEOS
+VIDEOS||VIDÉOS||VIDEOS
+Canal oficial de YouTube||Chaîne YouTube officielle||Official YouTube channel
+Resúmenes, goles y contenidos exclusivos||Résumés, buts et contenus exclusifs||Highlights, goals and exclusive content
+Sitio oficial||Site officiel||Official website
+Calendario, resultados y noticias||Calendrier, résultats et actualités||Fixtures, results and news
 Esto ||Cela ||This 
 elimina TODOS los jugadores y sus pronósticos||supprime TOUS les joueurs et leurs pronostics||deletes ALL players and their predictions
 Pone||Met||Sets
@@ -4735,12 +4744,21 @@ _L1_RUN_JS = r"""
   function inTira(e) { return e.target && e.target.closest && e.target.closest('.l1-tira'); }
   function down(e) { clearTimeout(S.to); if (inTira(e)) { S.paused = true; S.to = setTimeout(function () { S.paused = false; }, 7000); } else { S.paused = false; } }
   function up(e) { if (inTira(e)) { clearTimeout(S.to); S.to = setTimeout(function () { S.paused = false; }, 4500); } }
+  S.yt = setInterval(function () {
+    var dd = d.querySelector('.l1-dd-yt'); if (!dd) return;
+    var abierto = dd.matches(':hover') || dd.matches(':focus-within');
+    if (S.ytAbierto && !abierto) {
+      var f = dd.querySelector('iframe');
+      if (f) { var u = f.getAttribute('src'); f.setAttribute('src', 'about:blank'); setTimeout(function () { f.setAttribute('src', u); }, 60); }
+    }
+    S.ytAbierto = abierto;
+  }, 700);
   d.addEventListener('pointerdown', down, true);
   d.addEventListener('pointerup', up, true);
   d.addEventListener('touchstart', down, { capture: true, passive: true });
   d.addEventListener('touchend', up, { capture: true, passive: true });
   S.stop = function () {
-    W.cancelAnimationFrame(S.raf); clearTimeout(S.to);
+    W.cancelAnimationFrame(S.raf); clearTimeout(S.to); clearInterval(S.yt);
     d.removeEventListener('pointerdown', down, true); d.removeEventListener('pointerup', up, true);
     d.removeEventListener('touchstart', down, true); d.removeEventListener('touchend', up, true);
   };
@@ -5046,8 +5064,97 @@ st.markdown(
     """,
     unsafe_allow_html=True,
 )
+# Canal oficial y sitio de la Ligue 1 + video listo para dar play (lista de subidas del canal
+# oficial «Ligue 1 McDonald’s» — @Ligue1 — así siempre muestra lo último que publican).
+_L1_YT_CANAL = "https://www.youtube.com/@Ligue1"
+_L1_YT_EMBED = "https://www.youtube-nocookie.com/embed/videoseries?list=UUQsH5XtIc9hONE1BQjucM0g&rel=0&modestbranding=1"
+_L1_WEB = "https://www.ligue1.com"
+
+
+def _l1_videos_html():
+    chevron = (
+        '<svg class="l1-dd-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" '
+        'stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">'
+        '<polyline points="5 9 12 16 19 9"/></svg>'
+    )
+    play = (
+        '<svg class="l1-yt-ico" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">'
+        '<rect x="2" y="5" width="20" height="14" rx="4.5" fill="#fff"/>'
+        '<path d="M10 9l5 3-5 3z" fill="#1B1B1A"/></svg>'
+    )
+    ico_yt = (
+        '<svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true">'
+        '<rect x="1" y="4" width="22" height="16" rx="5" fill="#FF0033"/><path d="M10 8.6l5.6 3.4-5.6 3.4z" fill="#fff"/></svg>'
+    )
+    ico_web = (
+        '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#FF80E1" stroke-width="1.8" '
+        'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.2"/>'
+        '<path d="M2.8 12h18.4M12 2.8c2.6 2.6 3.9 5.7 3.9 9.2s-1.3 6.6-3.9 9.2c-2.6-2.6-3.9-5.7-3.9-9.2S9.4 5.4 12 2.8z"/></svg>'
+    )
+    flecha = (
+        '<svg class="l1-yt-go" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" '
+        'stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7M9 7h8v8"/></svg>'
+    )
+    return (
+        '<div class="l1-dd l1-dd-yt" id="videos" tabindex="0">'
+        f'<div class="l1-dd-btn"><span class="l1-dd-shine"></span>{play}<span class="l1-dd-lbl">VIDEOS</span>{chevron}</div>'
+        '<div class="l1-yt">'
+        '<div class="l1-pos-top"><div class="l1-pos-title">VIDEOS OFICIALES</div></div>'
+        '<div class="l1-yt-vid"><iframe '
+        f'src="{_L1_YT_EMBED}" title="Ligue 1 McDonald’s — YouTube" loading="lazy" '
+        'allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" '
+        'referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>'
+        '<div class="l1-yt-links">'
+        f'<a class="l1-yt-link" href="{_L1_YT_CANAL}" target="_blank" rel="noopener noreferrer">{ico_yt}'
+        '<span><b>Canal oficial de YouTube</b><small>Resúmenes, goles y contenidos exclusivos · @Ligue1</small></span>'
+        f'{flecha}</a>'
+        f'<a class="l1-yt-link" href="{_L1_WEB}" target="_blank" rel="noopener noreferrer">{ico_web}'
+        '<span><b>Sitio oficial</b><small>ligue1.com · Calendario, resultados y noticias</small></span>'
+        f'{flecha}</a>'
+        "</div></div></div>"
+    )
+
+
 st.markdown(
-    '<div class="l1-dds">' + _l1_tabla_html() + _l1_ranking_html(st.session_state.jugador_id) + "</div>",
+    """
+    <style>
+    /* Pestaña de videos: a la derecha de la fila, con el mismo estilo (blur → rosa → destello) */
+    .l1-dds .l1-dd-yt { margin-left: auto; }
+    .l1-dd-yt .l1-yt-ico { position: relative; z-index: 2; margin-right: 10px; }
+    .l1-dd-yt .l1-dd-lbl { margin-right: 10px; }
+    .l1-yt { position: absolute; top: 52px; right: 0; width: min(640px, calc(100vw - 32px)); box-sizing: border-box;
+        background: #1B1B1A; border-radius: 14px; overflow: hidden; z-index: 60;
+        border: 1px solid rgba(255,128,225,.35);
+        box-shadow: 0 18px 50px rgba(0,0,0,.65), 0 0 26px rgba(255,128,225,.18);
+        display: none; font-family: 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif; color: #fff; }
+    .l1-dd-yt:hover .l1-yt, .l1-dd-yt:focus-within .l1-yt { display: block; animation: l1-yt-in .28s ease both; }
+    @keyframes l1-yt-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+    .l1-yt .l1-pos-title { width: auto; }
+    .l1-yt-vid { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000; }
+    .l1-yt-vid iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
+    .l1-yt-links { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 12px; }
+    .l1-yt-link { display: flex; align-items: center; gap: 12px; padding: 11px 13px; border-radius: 12px;
+        text-decoration: none !important; color: #fff !important; min-width: 0;
+        background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.16);
+        -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+        transition: background .2s, border-color .2s, transform .2s; }
+    .l1-yt-link:hover { background: rgba(255,128,225,.16); border-color: #FF80E1; transform: translateY(-2px); }
+    .l1-yt-link svg { flex: 0 0 auto; }
+    .l1-yt-link span { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+    .l1-yt-link b { font-weight: 800; font-size: 18px; line-height: 1.05; }
+    .l1-yt-link small { font-weight: 700; font-size: 13px; line-height: 1.2; color: #A9B6BD; }
+    .l1-yt-go { color: #FF80E1; flex: 0 0 auto; }
+    @media (max-width: 760px) {
+        .l1-dds .l1-dd-yt { margin-left: 0; }
+        .l1-yt { width: 100%; }
+        .l1-yt-links { grid-template-columns: 1fr; }
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+st.markdown(
+    '<div class="l1-dds">' + _l1_tabla_html() + _l1_ranking_html(st.session_state.jugador_id) + _l1_videos_html() + "</div>",
     unsafe_allow_html=True,
 )
 
