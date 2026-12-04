@@ -3457,6 +3457,21 @@ st.markdown(
     [class*="st-key-l1_lg_on_"] button, [class*="st-key-l1_mnav_lg_on_"] button {
         background: rgba(255,128,225,.14) !important; box-shadow: inset 3px 0 0 #FF80E1 !important; }
     __FLAGS__
+    /* ── Pastilla compacta: el ancho lo manda el contenido (bandera + sigla + flecha) ── */
+    .st-key-l1_lang { width: max-content !important; flex: 0 0 auto !important; overflow: visible !important; }
+    .st-key-l1_lang > div { width: max-content !important; }
+    [data-testid="stElementContainer"]:has(> .st-key-l1_lang_panel),
+    [data-testid="stLayoutWrapper"]:has(> .st-key-l1_lang_panel) { width: 0 !important; height: 0 !important; min-width: 0 !important;
+        margin: 0 !important; padding: 0 !important; overflow: visible !important; }
+    .l1-lg-btn { width: max-content !important; height: 26px !important; padding: 0 9px 0 8px !important; gap: 7px !important;
+        justify-content: center; border-radius: 999px !important;
+        background: linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,.06)) !important;
+        border: 1px solid rgba(255,255,255,.22) !important; }
+    .l1-flag { width: 17px !important; height: 12px !important; border-radius: 2.5px !important; }
+    .l1-lg-abrev { font: 700 13px/1 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif !important; letter-spacing: .8px !important;
+        padding-right: 7px; border-right: 1px solid rgba(255,255,255,.28); height: 12px; display: inline-flex; align-items: center; }
+    .l1-lg-btn .l1-dd-ico { width: 8px !important; height: 8px !important; opacity: .9; }
+    .st-key-l1_lang_panel { border-radius: 12px !important; min-width: 132px !important; }
     @media (max-width: 760px) { .st-key-l1_lang { display: none !important; } }
     @media (max-width: 1180px) { .st-key-l1_lang { margin-right: 52px !important; } }
     @media (max-width: 940px) { .st-key-l1_lang { margin-right: 40px !important; } }
