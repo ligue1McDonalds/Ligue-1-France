@@ -273,41 +273,13 @@ st.markdown(
     .fila-equipo.derecha { justify-content: flex-end; text-align: right; }
     .fila-escudo { width: 40px; height: 40px; object-fit: contain; }
     .forma-dots {
-        display: inline-flex; align-items: center; gap: 6px;
-        flex-shrink: 0; position: relative;
+        display: inline-flex; align-items: center; gap: 3px;
+        flex-shrink: 0;
     }
     .forma-punto {
-        position: relative; width: 14px; height: 14px; border-radius: 50%;
-        display: inline-block; cursor: help; outline: none;
-        box-shadow: 0 0 0 1px rgba(0,0,0,0.35), inset 0 1px 1px rgba(255,255,255,0.35);
-        transition: transform .15s ease;
+        width: 7px; height: 7px; border-radius: 50%;
+        display: inline-block; box-shadow: 0 0 0 1px rgba(0,0,0,0.25);
     }
-    .forma-punto:hover, .forma-punto:focus { transform: scale(1.22); z-index: 60; }
-    /* Globo de diálogo rápido: resultado · rival · condición · fecha */
-    .forma-tip {
-        position: absolute; left: 50%; bottom: calc(100% + 10px);
-        transform: translateX(-50%) translateY(4px);
-        display: flex; flex-direction: column; align-items: center; gap: 3px;
-        min-width: 130px; padding: 8px 12px; border-radius: 10px; box-sizing: border-box;
-        background: rgba(18,18,17,.97); border: 1px solid rgba(255,128,225,.6);
-        box-shadow: 0 10px 26px rgba(0,0,0,.55); text-align: center; white-space: nowrap;
-        font-family: 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif; font-weight: 700;
-        pointer-events: none; opacity: 0; visibility: hidden; z-index: 120;
-        transition: opacity .15s ease, transform .15s ease, visibility .15s;
-    }
-    .forma-tip::after {
-        content: ""; position: absolute; top: 100%; left: 50%; margin-left: -6px;
-        border: 6px solid transparent; border-top-color: rgba(255,128,225,.6);
-    }
-    .forma-punto:hover .forma-tip, .forma-punto:focus .forma-tip {
-        opacity: 1; visibility: visible; transform: translateX(-50%) translateY(0);
-    }
-    .forma-tip .tt-r { font-size: 17px; line-height: 1; letter-spacing: .5px; }
-    .forma-tip .tt-rv { font-size: 15px; line-height: 1.1; color: #E8E6E1; }
-    .forma-tip .tt-f { font-size: 13px; line-height: 1; color: #8FA3AD; }
-    .forma-tip .tt-r.tt-v { color: #4ade80; }
-    .forma-tip .tt-r.tt-e { color: #cbd5e1; }
-    .forma-tip .tt-r.tt-d { color: #f87171; }
     .fila-meta {
         font-size: 0.7rem; color: #64748b; text-align: center;
         margin-bottom: 2px; font-family: 'Inter', sans-serif;
@@ -3138,6 +3110,17 @@ No results||Aucun résultat||=||Sin resultados
 
 Error al conectar con la base de datos: ||Erreur de connexion à la base de données : ||Error connecting to the database: 
 Cargar Resultados||Saisir les résultats||Enter results
+GANADORES POR JORNADA||GAGNANTS PAR JOURNÉE||WINNERS BY MATCHDAY
+GANADORES||GAGNANTS||WINNERS
+registro fecha a fecha||historique journée par journée||matchday-by-matchday record
+EN JUEGO||EN COURS||IN PLAY
+CERRADA||TERMINÉE||FINISHED
+Sin ganador todavía||Pas encore de gagnant||No winner yet
+Todavía no hay jornadas con ganador||Aucune journée avec gagnant pour l’instant||No matchdays with a winner yet
+puntos de la jornada||points de la journée||points for the matchday
+se renueva fecha a fecha||se renouvelle à chaque journée||renews every matchday
+Efectividad (aciertos sobre partidos jugados)||Taux de réussite (pronostics justes sur matchs joués)||Success rate (correct picks out of matches played)
+efectividad: aciertos sobre partidos jugados.||taux de réussite : pronostics justes sur matchs joués.||success rate: correct picks out of matches played.
 Esto ||Cela ||This 
 elimina TODOS los jugadores y sus pronósticos||supprime TOUS les joueurs et leurs pronostics||deletes ALL players and their predictions
 Pone||Met||Sets
@@ -5062,11 +5045,28 @@ def _l1_ranking_html(jid=None):
     try:
         jugadores = _traer_todo("jugadores", "id, nombre, pagado, activo")
         filas = _traer_todo("pronosticos", "jugador_id, partido_id, puntos")
-        rk = _calcular_ranking(jugadores, filas)
+        # Por ahora el prode se juega por SEMANA: el ranking es el de la jornada vigente y
+        # pasa solo a la siguiente cuando termina (el sistema de meses queda intacto aparte).
+        partidos = _traer_todo("partidos", "id, fecha_numero, fecha_partido, goles_local, goles_visitante")
+        por_fecha = {}
+        for p in partidos:
+            try:
+                por_fecha.setdefault(int(p["fecha_numero"]), []).append(p)
+            except (KeyError, TypeError, ValueError):
+                continue
+        jornada = _l1_fecha_vigente(por_fecha) if por_fecha else None
+        pj = por_fecha.get(jornada, [])
+        ids_jornada = {p["id"] for p in pj}
+        jugados = sum(1 for p in pj if p.get("goles_local") is not None and p.get("goles_visitante") is not None)
+        rk = _calcular_ranking(jugadores, filas, ids_jornada if jornada is not None else None)
         hab = [j for j in jugadores if j.get("pagado") and j.get("activo", True)]
-        hab.sort(key=lambda j: (-rk["stats"].get(j["id"], {}).get("puntos", 0), (j.get("nombre") or "").lower()))
+        hab.sort(key=lambda j: (
+            -rk["stats"].get(j["id"], {}).get("puntos", 0),
+            -(rk["stats"].get(j["id"], {}).get("exactos", 0) + rk["stats"].get(j["id"], {}).get("signos", 0)),
+            (j.get("nombre") or "").lower(),
+        ))
     except Exception:
-        hab, rk = [], {"stats": {}, "posicion": {}}
+        hab, rk, jornada, jugados = [], {"stats": {}, "posicion": {}}, None, 0
 
     filas_html = []
     for j in hab:
@@ -5074,6 +5074,12 @@ def _l1_ranking_html(jid=None):
         pos = rk["posicion"].get(j["id"], "-")
         yo = " l1-rk-yo" if jid is not None and j["id"] == jid else ""
         top = " l1-rk-top" if isinstance(pos, int) and pos <= 3 else ""
+        aciertos = st_j.get("exactos", 0) + st_j.get("signos", 0)
+        if jugados:
+            pct = round(100 * aciertos / jugados)
+            pct_html = f'<span class="l1-pos-pct{" l1-pct-hi" if pct >= 60 else ""}" title="Aciertos: {aciertos}/{jugados}">{pct}%</span>'
+        else:
+            pct_html = '<span class="l1-pos-pct">–</span>'
         filas_html.append(
             f'<div class="l1-pos-row{yo}">'
             f'<span class="l1-pos-n{top}">{pos}</span>'
@@ -5081,6 +5087,7 @@ def _l1_ranking_html(jid=None):
             f'<span class="l1-pos-pts">{st_j.get("puntos", 0)}</span>'
             f'<span class="l1-pos-j">{st_j.get("exactos", 0)}</span>'
             f'<span class="l1-pos-j">{st_j.get("signos", 0)}</span>'
+            f"{pct_html}"
             "</div>"
         )
     if not filas_html:
@@ -5095,13 +5102,17 @@ def _l1_ranking_html(jid=None):
         '<div class="l1-dd l1-dd-rk" id="ranking" tabindex="0">'
         f'<div class="l1-dd-btn"><span class="l1-dd-shine"></span><span class="l1-dd-lbl">RANKING</span>{chevron}</div>'
         '<div class="l1-pos l1-rk">'
-        '<div class="l1-pos-top"><div class="l1-pos-title">RANKING DE PARTICIPANTES</div></div>'
+        '<div class="l1-pos-top"><div class="l1-pos-title">RANKING DE PARTICIPANTES</div>'
+        + (f'<div class="l1-rk-jor"><b>JORNADA {jornada}</b> · <span>se renueva fecha a fecha</span></div>' if jornada is not None else "")
+        + '</div>'
         '<div class="l1-pos-head"><span>#</span><span>Participante</span>'
         '<span class="r">Pts</span><span class="c" title="Resultado exacto (3 pts)">3P</span>'
-        '<span class="c" title="Solo signo (1 pt)">1P</span></div>'
+        '<span class="c" title="Solo signo (1 pt)">1P</span>'
+        '<span class="c" title="Efectividad (aciertos sobre partidos jugados)">%</span></div>'
         f'<div class="l1-rk-body">{"".join(filas_html)}</div>'
         '<div class="l1-rk-nota"><b>1 punto</b> si acertás el signo (Local / Empate / Visitante). '
-        '<b>3 puntos en total</b> si acertás el resultado exacto.</div>'
+        '<b>3 puntos en total</b> si acertás el resultado exacto. '
+        '<b>%</b> efectividad: aciertos sobre partidos jugados.</div>'
         "</div></div>"
     )
 
@@ -5127,6 +5138,87 @@ def _l1_yt_id(url):
     """Id de un link de YouTube (watch?v=, youtu.be/, shorts/, embed/) o None."""
     m = re.search(r"(?:youtube\.com/(?:watch\?(?:.*&)?v=|shorts/|embed/|live/)|youtu\.be/)([A-Za-z0-9_-]{11})", str(url or ""))
     return m.group(1) if m else None
+
+
+@st.cache_data(ttl=20, show_spinner=False)
+def _l1_ganadores_html(jid=None):
+    """Registro de ganadores de cada jornada (más reciente primero). Se arma solo con los
+    puntos de cada jornada: la vigente figura «EN JUEGO» con quien lidera hoy, y las
+    anteriores con su ganador final (si hay empate en puntos, figuran todos)."""
+    try:
+        jugadores = _traer_todo("jugadores", "id, nombre, pagado, activo")
+        filas = _traer_todo("pronosticos", "jugador_id, partido_id, puntos")
+        partidos = _traer_todo("partidos", "id, fecha_numero, fecha_partido, goles_local, goles_visitante")
+        por_fecha = {}
+        for p in partidos:
+            try:
+                por_fecha.setdefault(int(p["fecha_numero"]), []).append(p)
+            except (KeyError, TypeError, ValueError):
+                continue
+        vigente = _l1_fecha_vigente(por_fecha) if por_fecha else None
+        nombres = {j["id"]: (j.get("nombre") or "") for j in jugadores}
+        entradas = []
+        for f in sorted(por_fecha, reverse=True):
+            if vigente is not None and f > vigente:
+                continue
+            pj = por_fecha[f]
+            jug = sum(1 for p in pj if p.get("goles_local") is not None and p.get("goles_visitante") is not None)
+            if jug == 0:
+                continue
+            rk = _calcular_ranking(jugadores, filas, {p["id"] for p in pj})
+            ganadores = [
+                (jid_, rk["stats"][jid_]) for jid_, pos in rk["posicion"].items()
+                if pos == 1 and rk["stats"].get(jid_, {}).get("puntos", 0) > 0
+            ]
+            ganadores.sort(key=lambda g: nombres.get(g[0], "").lower())
+            entradas.append((f, f == vigente, jug, ganadores))
+    except Exception:
+        entradas, nombres = [], {}
+
+    ico_copa = (
+        '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" '
+        'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v5a4 4 0 01-8 0z"/>'
+        '<path d="M8 6H5a2 2 0 002 4h1M16 6h3a2 2 0 01-2 4h-1M12 13v4M8.5 20h7M10 17h4"/></svg>'
+    )
+    bloques = []
+    for f, en_juego, jug, ganadores in entradas:
+        estado = "EN JUEGO" if en_juego else "CERRADA"
+        cab = (f'<div class="l1-gn-t"><b>JORNADA {f}</b><span class="l1-gn-est{" l1-gn-vivo" if en_juego else ""}">{estado}</span></div>')
+        if not ganadores:
+            filas_g = '<div class="l1-pos-row l1-gn-row"><span></span><span class="l1-pos-club"><b class="l1-gn-nadie">Sin ganador todavía</b></span></div>'
+        else:
+            filas_g = ""
+            for gid, st_g in ganadores:
+                yo = " l1-rk-yo" if jid is not None and gid == jid else ""
+                ac = st_g.get("exactos", 0) + st_g.get("signos", 0)
+                pct = round(100 * ac / jug) if jug else 0
+                filas_g += (
+                    f'<div class="l1-pos-row l1-gn-row{yo}">'
+                    f'<span class="l1-gn-copa">{ico_copa}</span>'
+                    f'<span class="l1-pos-club"><b>{_html.escape(nombres.get(gid, ""))}</b></span>'
+                    f'<span class="l1-pos-pts">{st_g.get("puntos", 0)}</span>'
+                    f'<span class="l1-pos-pct{" l1-pct-hi" if pct >= 60 else ""}" title="Aciertos: {ac}/{jug}">{pct}%</span>'
+                    "</div>"
+                )
+        bloques.append(f'<div class="l1-gn-j">{cab}{filas_g}</div>')
+    if not bloques:
+        bloques = ['<div class="l1-gn-j"><div class="l1-pos-row l1-gn-row"><span></span><span class="l1-pos-club"><b class="l1-gn-nadie">Todavía no hay jornadas con ganador</b></span></div></div>']
+
+    chevron = (
+        '<svg class="l1-dd-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" '
+        'stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">'
+        '<polyline points="5 9 12 16 19 9"/></svg>'
+    )
+    return (
+        '<div class="l1-dd l1-dd-gn" id="ganadores" tabindex="0">'
+        f'<div class="l1-dd-btn"><span class="l1-dd-shine"></span><span class="l1-dd-lbl">GANADORES</span>{chevron}</div>'
+        '<div class="l1-pos l1-gn">'
+        '<div class="l1-pos-top"><div class="l1-pos-title">GANADORES POR JORNADA</div>'
+        '<div class="l1-rk-jor"><span>registro fecha a fecha</span></div></div>'
+        f'<div class="l1-gn-body">{"".join(bloques)}</div>'
+        '<div class="l1-rk-nota"><b>Pts</b> puntos de la jornada · <b>%</b> efectividad: aciertos sobre partidos jugados.</div>'
+        "</div></div>"
+    )
 
 
 def _l1_videos_html():
@@ -5186,7 +5278,25 @@ st.markdown(
     .l1-dds .l1-dd { margin: 0; }
     .l1-dd-lbl { position: relative; z-index: 2; margin-right: 10px; color: #fff;
         font: 700 20px/1 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif; letter-spacing: .6px; }
-    .l1-rk .l1-pos-head, .l1-rk .l1-pos-row { grid-template-columns: 34px 1fr 42px 34px 34px; }
+    .l1-rk .l1-pos-head, .l1-rk .l1-pos-row { grid-template-columns: 30px 1fr 38px 30px 30px 46px; }
+    .l1-rk-jor { margin-top: 8px; font: 700 13px/1 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif; color: #8FA3AD; letter-spacing: .3px; }
+    .l1-rk-jor b { color: #FF80E1; font-weight: 800; }
+    /* Registro de ganadores: mismo lenguaje que el título de la tira y el indicador de jornada */
+    .l1-gn .l1-pos-head, .l1-gn .l1-pos-row { grid-template-columns: 34px 1fr 40px 46px; }
+    .l1-gn-body { max-height: 400px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #FF80E1 #1B1B1A; }
+    .l1-gn-t { display: flex; align-items: center; gap: 10px; padding: 12px 14px 7px; background: #1B1B1A;
+        font: 700 16px/1 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif; color: #A9A7A2; letter-spacing: .3px; }
+    .l1-gn-t b { color: #FF80E1; font-weight: 800; }
+    .l1-gn-est { margin-left: auto; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 800;
+        background: rgba(255,255,255,.08); color: #C9D3D8; letter-spacing: .5px; }
+    .l1-gn-est.l1-gn-vivo { background: #FF80E1; color: #0E0E0E; }
+    .l1-gn-j .l1-pos-row:nth-of-type(odd) { background: #21211F; }
+    .l1-gn-j .l1-pos-row { background: #262625; }
+    .l1-gn .l1-pos-row.l1-rk-yo { background: rgba(255,128,225,.16) !important; box-shadow: inset 3px 0 0 #FF80E1; }
+    .l1-gn-copa { color: #FF80E1; display: inline-flex; align-items: center; }
+    .l1-gn-nadie { color: #8FA3AD !important; font-weight: 700 !important; }
+    .l1-pos-pct { text-align: center; font-weight: 700; font-size: 15px; color: #C9D3D8; }
+    .l1-pos-pct.l1-pct-hi { color: #FF80E1; font-weight: 800; }
     .l1-rk-body { max-height: 380px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #FF80E1 #1B1B1A; }
     .l1-rk-body .l1-pos-row:nth-child(odd) { background: #21211F; }
     .l1-rk-body .l1-pos-row:nth-child(even) { background: #262625; }
@@ -5228,7 +5338,7 @@ st.markdown(
     unsafe_allow_html=True,
 )
 st.markdown(
-    '<div class="l1-dds">' + _l1_tabla_html() + _l1_ranking_html(st.session_state.jugador_id) + _l1_videos_html() + "</div>",
+    '<div class="l1-dds">' + _l1_tabla_html() + _l1_ranking_html(st.session_state.jugador_id) + _l1_ganadores_html(st.session_state.jugador_id) + _l1_videos_html() + "</div>",
     unsafe_allow_html=True,
 )
 
@@ -5359,7 +5469,7 @@ _CSS_JUGADOR_L1 = """
 
 /* ── Cada partido = una card (igual que las del CALENDAR) ── */
 [class*="st-key-mcard_"] { background: #1B1B1A; border: 1px solid rgba(255,255,255,.08); border-radius: 14px;
-    overflow: visible; margin: 0 0 12px 0; padding: 0; gap: 8px !important; color: #fff;
+    overflow: hidden; margin: 0 0 12px 0; padding: 0; gap: 8px !important; color: #fff;
     font-family: var(--l1f); transition: border-color .25s, box-shadow .25s; }
 [class*="st-key-mcard_"]:hover { border-color: rgba(255,128,225,.65);
     box-shadow: 0 10px 26px rgba(0,0,0,.45), 0 0 16px rgba(255,128,225,.16); }
@@ -5378,10 +5488,7 @@ _CSS_JUGADOR_L1 = """
 [class*="st-key-mcard_"] .cal-eq { font-family: var(--l1f); }
 [class*="st-key-mcard_"] .cal-eq b { overflow-wrap: anywhere; }
 [class*="st-key-mcard_"] .cal-eq.perd b { opacity: .55; }
-[class*="st-key-mcard_"] .cal-eq .forma-dots { margin-top: 4px; }
-[class*="st-key-mcard_"] .cal-eq .forma-punto { width: 15px; height: 15px; }
-[class*="st-key-mcard_"] .cal-top { border-radius: 13px 13px 0 0; }
-[class*="st-key-mcard_"]:hover { z-index: 30; }
+[class*="st-key-mcard_"] .cal-eq .forma-dots { margin-top: 2px; }
 [class*="st-key-mcard_"] .cal-eq .l1-crest { transition: transform .3s, filter .3s; }
 [class*="st-key-mcard_"]:hover .cal-eq .l1-crest { transform: scale(1.12);
     filter: drop-shadow(0 0 16px rgba(255,128,225,.7)) drop-shadow(0 6px 10px rgba(0,0,0,.55)); }
@@ -5724,48 +5831,25 @@ def _tabs_de_zona(zonas_orden, **kwargs):
 _COLOR_FORMA = {"V": "#22c55e", "E": "#9ca3af", "D": "#ef4444"}  # verde / gris / rojo
 
 
-def _forma_clave(nombre):
-    """Clave única de un club: el mismo equipo puede estar cargado con nombres
-    distintos en la tabla `partidos` ("PSG", "Paris Saint-Germain"...), y antes
-    eso partía su racha en pedazos (o la dejaba vacía). Se unifica por slug."""
-    return _l1_slug(nombre) or str(nombre or "").strip()
-
-
-def _forma_nombre(nombre):
-    slug = _l1_slug(nombre)
-    return _L1_CORTO.get(slug or "") or _L1_NOMBRES.get(slug or "") or str(nombre or "")
-
-
 def calcular_forma_reciente(partidos):
     """
-    Para cada uno de los clubes, los últimos 5 partidos YA JUGADOS (con goles
-    cargados), del más reciente al más antiguo. Cada ítem trae el detalle para
-    el globo de ayuda: resultado (V/E/D), goles a favor/en contra, rival, si
-    fue local y la fecha (jornada). Se ordena por número de fecha y, dentro de
-    la misma fecha, por día y hora (parseados, así funciona con cualquier
-    formato de fecha cargado).
+    Para cada equipo, calcula el resultado (V/E/D) de sus últimos 5
+    partidos YA JUGADOS (con goles cargados), ordenados del más reciente
+    al más antiguo. Se usa para pintar los puntitos de racha al lado de
+    cada escudo en la boleta, así el jugador tiene una idea rápida de
+    cómo viene cada equipo últimamente.
     """
-    def _entero(x):
-        try:
-            return int(x)
-        except (TypeError, ValueError):
-            return None
-
     jugados = [
         p for p in partidos
-        if _entero(p.get("goles_local")) is not None and _entero(p.get("goles_visitante")) is not None
+        if p.get("goles_local") is not None and p.get("goles_visitante") is not None
     ]
-
-    def _orden(p):
-        return (
-            _entero(p.get("fecha_numero")) or 0,
-            _parsear_fecha(p.get("fecha_partido")) or datetime.min.date(),
-            _parsear_hora(p.get("hora")) or datetime.min.time(),
-        )
+    jugados_ordenados = sorted(
+        jugados, key=lambda p: (p.get("fecha_partido") or "", p.get("hora") or "")
+    )
 
     forma = {}
-    for p in sorted(jugados, key=_orden):
-        gl, gv = _entero(p["goles_local"]), _entero(p["goles_visitante"])
+    for p in jugados_ordenados:
+        gl, gv = p["goles_local"], p["goles_visitante"]
         local, visitante = p["equipo_local"], p["equipo_visitante"]
         if gl > gv:
             res_local, res_visit = "V", "D"
@@ -5773,51 +5857,26 @@ def calcular_forma_reciente(partidos):
             res_local, res_visit = "D", "V"
         else:
             res_local, res_visit = "E", "E"
-        fnum = _entero(p.get("fecha_numero"))
-        forma.setdefault(_forma_clave(local), []).append(
-            {"res": res_local, "gf": gl, "gc": gv, "rival": _forma_nombre(visitante), "local": True, "fecha": fnum})
-        forma.setdefault(_forma_clave(visitante), []).append(
-            {"res": res_visit, "gf": gv, "gc": gl, "rival": _forma_nombre(local), "local": False, "fecha": fnum})
+        forma.setdefault(local, []).append(res_local)
+        forma.setdefault(visitante, []).append(res_visit)
 
-    return {clave: list(reversed(items[-5:])) for clave, items in forma.items()}
-
-
-_FORMA_TXT = {
-    "es": {"V": "GANÓ", "E": "EMPATÓ", "D": "PERDIÓ", "vs": "contra", "L": "de local", "V_": "de visitante", "f": "Fecha"},
-    "fr": {"V": "VICTOIRE", "E": "NUL", "D": "DÉFAITE", "vs": "contre", "L": "à domicile", "V_": "à l’extérieur", "f": "Journée"},
-    "en": {"V": "WIN", "E": "DRAW", "D": "LOSS", "vs": "vs", "L": "home", "V_": "away", "f": "Matchday"},
-}
+    # Nos quedamos con los últimos 5 de cada equipo, del más reciente al
+    # más antiguo (los agregamos en orden cronológico, así que invertimos).
+    return {equipo: list(reversed(resultados[-5:])) for equipo, resultados in forma.items()}
 
 
 def _puntos_forma_html(equipo, forma_equipos):
-    """Puntitos de racha (verde/gris/rojo) de un club. Al pasar el mouse (o tocar)
-    cada uno abre un globo con el resultado, el rival, la condición y la fecha."""
-    resultados = forma_equipos.get(_forma_clave(equipo)) or forma_equipos.get(equipo) or []
+    """HTML de los puntitos de racha (verde/gris/rojo) para un equipo."""
+    resultados = forma_equipos.get(equipo) or []
     if not resultados:
         return ""
-    t = _FORMA_TXT.get(_l1_lang_vista(), _FORMA_TXT["es"])
-    esc = _html.escape
-    puntos = []
-    for r in resultados:
-        if isinstance(r, str):  # compatibilidad con el formato viejo (solo letra)
-            r = {"res": r, "gf": None, "gc": None, "rival": "", "local": None, "fecha": None}
-        res = r.get("res", "E")
-        marcador = f' {r["gf"]}-{r["gc"]}' if r.get("gf") is not None else ""
-        lugar = "" if r.get("local") is None else f' ({t["L"] if r["local"] else t["V_"]})'
-        linea2 = f'{t["vs"]} {esc(str(r.get("rival") or ""))}{lugar}' if r.get("rival") else ""
-        linea3 = f'{t["f"]} {r["fecha"]}' if r.get("fecha") is not None else ""
-        tip = (
-            '<span class="forma-tip">'
-            f'<span class="tt-r tt-{res.lower()}">{t.get(res, res)}{marcador}</span>'
-            + (f'<span class="tt-rv">{linea2}</span>' if linea2 else "")
-            + (f'<span class="tt-f">{esc(linea3)}</span>' if linea3 else "")
-            + "</span>"
-        )
-        puntos.append(
-            f'<span class="forma-punto" tabindex="0" aria-label="{esc(t.get(res, res))}{esc(marcador)}" '
-            f'style="background:{_COLOR_FORMA.get(res, "#9ca3af")};">{tip}</span>'
-        )
-    return f'<span class="forma-dots">{"".join(puntos)}</span>'
+    etiquetas = {"V": "Ganó", "E": "Empató", "D": "Perdió"}
+    puntos = "".join(
+        f'<span class="forma-punto" style="background:{_COLOR_FORMA.get(r, "#9ca3af")};" '
+        f'title="{etiquetas.get(r, r)}"></span>'
+        for r in resultados
+    )
+    return f'<span class="forma-dots">{puntos}</span>'
 
 
 def _card_partido_jugador_html(p, forma_l, forma_v, cerrado):
