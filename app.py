@@ -2373,6 +2373,7 @@ def _l1_partidos_tira(lang="es"):
             "hora": _l1_hora_12(h) if h else "TBC",
             "dia": etiqueta, "fecha": vigente,
             "estadio": str(p.get("estadio") or "").strip(),
+            "id": p.get("id"),
         }
         grupos.setdefault(etiqueta, []).append((p["equipo_local"], p["equipo_visitante"], texto, extra))
     return list(grupos.items())
@@ -2464,15 +2465,19 @@ def _l1_tira_html():
             '<div class="l1-c-pie">'
             f'<span>{_l1_ico("cal", 20)}{e(str(extra.get("dia", "")))}</span>'
             + (f'<span>{_l1_ico("estadio", 20)}{e(estadio)}</span>' if estadio else "")
-            + "</div></div>"
+            + "</div>"
+            + ('<div class="qp-hint-bar">PRONOSTICAR</div>' if extra.get("id") is not None else "")
+            + "</div>"
         )
 
     tarjetas = []
     for dia, partidos in dias:
         celdas = []
         for local, visitante, texto, extra in partidos:
+            _qid = extra.get("id")
+            _qcls = f" qp-k qp-t-{_qp_slug(_qid)}" if _qid is not None else ""
             celdas.append(
-                f'<div class="l1-m">{_esc(local)}'
+                f'<div class="l1-m{_qcls}">{_esc(local)}'
                 f'<span class="l1-hora">{_html.escape(str(texto))}</span>{_esc(visitante)}'
                 f'{_card(local, visitante, extra)}</div>'
             )
@@ -2816,6 +2821,14 @@ Fecha a confirmar||Date à confirmer||Date to be confirmed
 !KICK-OFF · ARG||COUP D’ENVOI · ARG||=||INICIO · ARG
 # ─── calendario ───
 Calendario||Calendrier||Calendar
+PRONOSTICAR||PRONOSTIQUER||PREDICT||=
+TU PRONÓSTICO||TON PRONOSTIC||YOUR PREDICTION||=
+‹ Volver al calendario||‹ Retour au calendrier||‹ Back to calendar||=
+Para pronosticar este partido tenés que ingresar.||Pour pronostiquer ce match, connecte-toi.||You need to log in to predict this match.||=
+Entrá con tu usuario, o creá tu cuenta en un minuto. Después te volvemos a traer acá.||Connecte-toi, ou crée ton compte en une minute. On te ramène ici ensuite.||Log in, or create your account in a minute. We'll bring you back here afterwards.||=
+Todavía no pronosticaste este partido||Tu n’as pas encore pronostiqué ce match||You haven't predicted this match yet||=
+GUARDAR MARCADOR||ENREGISTRER LE SCORE||SAVE SCORE||=
+Opcional · marcador exacto (3 pts)||Optionnel · score exact (3 pts)||Optional · exact score (3 pts)||=
 Jornada||Journée||Matchday
 JORNADA||JOURNÉE||MATCHDAY
 partidos||matchs||matches
@@ -4643,10 +4656,374 @@ st.markdown(
 
     .cal-pie { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 11px 14px 14px;
         border-top: 1px solid rgba(255,255,255,.08); font-weight: 700; font-size: 15px; color: #C9C7C2; text-align: center; min-height: 20px; }
+
+    /* ── Pronosticar desde la tira y el CALENDAR ── */
+    .qp-k { cursor: pointer; }
+    .qp-hint-bar { padding: 9px 14px; text-align: center; background: rgba(255,128,225,.12); color: #FF80E1;
+        font: 800 14px/1 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif; letter-spacing: 1px; transition: background .2s, color .2s; }
+    .qp-k:hover .qp-hint-bar { background: #FF80E1; color: #0E0E0E; }
+    .st-key-cal_picks, .st-key-l1_tira_picks,
+    [data-testid="stLayoutWrapper"]:has(> .st-key-cal_picks),
+    [data-testid="stLayoutWrapper"]:has(> .st-key-l1_tira_picks),
+    [data-testid="stElementContainer"]:has(> .st-key-cal_picks),
+    [data-testid="stElementContainer"]:has(> .st-key-l1_tira_picks) { display: none !important; }
+    .qp-lock { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; margin: 4px 0 12px; border-radius: 12px;
+        background: #1B1B1A; border: 1px solid rgba(255,128,225,.4); color: #fff;
+        font-family: 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif; }
+    .qp-lock b { font-size: 20px; font-weight: 800; letter-spacing: .3px; }
+    .qp-lock span { font-size: 16px; font-weight: 600; color: #A9A7A2; }
+    .qp-estado { padding: 9px 14px; margin: 0 0 10px; border-radius: 10px; background: rgba(255,255,255,.07);
+        border: 1px solid rgba(255,255,255,.12); color: #E8E6E1; text-align: center;
+        font: 700 17px/1.1 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif; letter-spacing: .3px; }
+    .qp-estado.ok { background: rgba(255,128,225,.14); border-color: rgba(255,128,225,.5); color: #FF80E1; }
     </style>
     """,
     unsafe_allow_html=True,
 )
+
+
+# ══════════════════════════════════════════════════════════════════════════
+# PRONOSTICAR DESDE LA TIRA (roll over) Y DESDE EL CALENDAR
+#   · Con sesión de jugador: se abre el pronóstico del partido (1 / X / 2 y,
+#     si querés, el marcador exacto). Se guarda en la MISMA tabla y con las
+#     MISMAS reglas que la boleta (cierre 5 min antes, 1 pt signo / 3 pts exacto).
+#   · Sin sesión: se invita a ingresar (o crear cuenta) y, al loguearse, se
+#     abre solo el pronóstico del partido que se había tocado.
+# Las cards son HTML (no pueden llamar a Python), así que cada una lleva una
+# clase `qp-k qp-t-<id>` (tira) / `qp-k qp-c-<id>` (calendar) y un script
+# global (`_qp_inyectar_js`) que, al hacer click, aprieta un botón oculto de
+# Streamlit (`l1_tpick_<id>` / `cal_pick_<id>`) que dispara el diálogo.
+# ══════════════════════════════════════════════════════════════════════════
+def _qp_slug(pid):
+    return re.sub(r"[^A-Za-z0-9_-]", "-", str(pid).strip())
+
+
+def _qp_buscar(slug):
+    for p in _l1_calendario_filas():
+        if p.get("id") is not None and _qp_slug(p["id"]) == slug:
+            return p
+    return None
+
+
+def _qp_signo(gl, gv):
+    if gl is None or gv is None:
+        return None
+    return "1" if gl > gv else ("X" if gl == gv else "2")
+
+
+def _qp_pron_cache(jid):
+    """Pronósticos del jugador. Usa el MISMO caché en memoria que la boleta
+    (`_pron_cache_<id>`), así lo que se guarda acá aparece en la boleta."""
+    k = f"_pron_cache_{jid}"
+    if k not in st.session_state:
+        try:
+            res = (
+                sb.table("pronosticos")
+                .select("id, partido_id, signo_pred, goles_local_pred, goles_visitante_pred, puntos, sin_marcador")
+                .eq("jugador_id", jid)
+                .execute()
+            )
+            st.session_state[k] = {r["partido_id"]: r for r in (res.data or [])}
+        except Exception:
+            return {}
+    return st.session_state[k]
+
+
+def _qp_claves(slug):
+    return f"qp_gl_{slug}", f"qp_gv_{slug}"
+
+
+def _qp_limpiar_boleta(jid, pid):
+    """Borra el estado de los widgets de ESE partido en la boleta, para que ahí
+    se vea lo recién guardado desde el diálogo."""
+    for pref in ("gl", "gv", "elegido", "mostrargoles"):
+        try:
+            st.session_state.pop(f"{pref}_propia_{jid}_{pid}", None)
+        except Exception:
+            pass
+
+
+def _qp_guardar(p, gl, gv, sin_marcador):
+    jid = st.session_state.get("jugador_id")
+    if not jid:
+        st.session_state["_qp_msg"] = ("err", "Tenés que ingresar para pronosticar.")
+        return False
+    try:
+        fr = sb.table("partidos").select("*").eq("id", p["id"]).execute().data
+        pf = fr[0] if fr else p
+        ya_jugado = pf.get("goles_local") is not None and pf.get("goles_visitante") is not None
+        # Chequeo de cierre en el momento exacto de guardar (igual que la boleta)
+        if ya_jugado or _pronostico_cerrado(pf):
+            st.session_state["_qp_msg"] = (
+                "err",
+                "🔒 Este partido ya arrancó (o está por arrancar) y el plazo para pronosticarlo se cerró. No se guardó.",
+            )
+            return False
+        signo = _qp_signo(gl, gv)
+        payload = {
+            "signo_pred": signo,
+            "goles_local_pred": gl,
+            "goles_visitante_pred": gv,
+            "sin_marcador": sin_marcador,
+        }
+        pron = _qp_pron_cache(jid)
+        ex = pron.get(p["id"])
+        if ex:
+            resp = sb.table("pronosticos").update(payload).eq("id", ex["id"]).execute()
+            if not (resp.data or []):
+                st.session_state["_qp_msg"] = ("err", "⚠️ No se guardó (0 filas afectadas). Revisar RLS en 'pronosticos'.")
+                return False
+            fila_id = resp.data[0].get("id", ex["id"])
+        else:
+            resp = sb.table("pronosticos").insert({"jugador_id": jid, "partido_id": p["id"], **payload}).execute()
+            if not (resp.data or []):
+                st.session_state["_qp_msg"] = ("err", "⚠️ No se guardó (0 filas insertadas). Revisar RLS en 'pronosticos'.")
+                return False
+            fila_id = resp.data[0].get("id")
+        pron[p["id"]] = {
+            "id": fila_id, "partido_id": p["id"], "signo_pred": signo,
+            "goles_local_pred": gl, "goles_visitante_pred": gv,
+            "puntos": None, "sin_marcador": sin_marcador,
+        }
+        _qp_limpiar_boleta(jid, p["id"])
+        st.toast(f"Pronóstico guardado: {_signo_a_texto(signo)}" if sin_marcador
+                 else f"Pronóstico guardado: {gl}-{gv} ({_signo_a_texto(signo)})", icon="✅")
+        return True
+    except Exception as ex_:
+        st.session_state["_qp_msg"] = ("err", f"No se pudo guardar: {ex_}")
+        return False
+
+
+def _qp_cb_signo(cod, p, slug):
+    gl, gv = {"1": (1, 0), "X": (0, 0), "2": (0, 1)}[cod]
+    glk, gvk = _qp_claves(slug)
+    st.session_state[glk], st.session_state[gvk] = gl, gv
+    _qp_guardar(p, gl, gv, True)
+
+
+def _qp_cb_marcador(p, slug):
+    glk, gvk = _qp_claves(slug)
+    _qp_guardar(p, int(st.session_state.get(glk, 0)), int(st.session_state.get(gvk, 0)), False)
+
+
+def _qp_cb_reset(p, slug):
+    jid = st.session_state.get("jugador_id")
+    pron = _qp_pron_cache(jid)
+    ex = pron.get(p["id"])
+    if not ex:
+        return
+    try:
+        fr = sb.table("partidos").select("*").eq("id", p["id"]).execute().data
+        pf = fr[0] if fr else p
+        if (pf.get("goles_local") is not None and pf.get("goles_visitante") is not None) or _pronostico_cerrado(pf):
+            st.session_state["_qp_msg"] = ("err", "🔒 El partido ya está cerrado, no se puede resetear.")
+            return
+        sb.table("pronosticos").delete().eq("id", ex["id"]).execute()
+        if sb.table("pronosticos").select("id").eq("id", ex["id"]).execute().data:
+            st.session_state["_qp_msg"] = ("err", "⚠️ El pronóstico sigue en la base. Revisar RLS (DELETE).")
+            return
+        pron.pop(p["id"], None)
+        for k in _qp_claves(slug):
+            st.session_state.pop(k, None)
+        _qp_limpiar_boleta(jid, p["id"])
+        st.toast("Pronóstico reseteado.", icon="🔄")
+    except Exception as ex_:
+        st.session_state["_qp_msg"] = ("err", f"No se pudo resetear: {ex_}")
+
+
+def _qp_cb_ir_login(slug, destino):
+    st.session_state["_qp_pendiente"] = slug      # al loguearse, se abre este partido
+    st.session_state["_l1_abrir"] = destino
+    # (el st.rerun() lo hace quien llama: acá es un callback)
+
+
+def _cal_elegir(slug):
+    st.session_state["cal_pron_pid"] = slug
+
+
+def _cal_volver():
+    st.session_state.pop("cal_pron_pid", None)
+
+
+def _qp_card_html(p):
+    """Card chica con escudos + horario/marcador, arriba del pronóstico."""
+    e = _html.escape
+    d, h = _l1_hora_local(_parsear_fecha(p.get("fecha_partido")), _parsear_hora(p.get("hora")))
+    dia = f"{_L1_DIAS[d.weekday()]} {d.day} {_L1_MESES[d.month - 1][:3]}" if d else "TBC"
+    gl, gv = p.get("goles_local"), p.get("goles_visitante")
+    jugado = gl is not None and gv is not None
+    if jugado:
+        chip = f'<span class="cal-chip">{_l1_ico("pito", 14)}FULL TIME</span>'
+        centro = f'<div class="cal-score">{e(str(gl))}<i>-</i>{e(str(gv))}</div>'
+    else:
+        chip = f'<span class="cal-chip pend">{_l1_ico("reloj", 14)}{_l1_etiqueta_horario(True)}</span>'
+        centro = f'<div class="cal-score hora">{e(_l1_hora_12(h) if h else "TBC")}</div>'
+    estadio = str(p.get("estadio") or "").strip() or _L1_ESTADIOS.get(_l1_slug(p["equipo_local"]) or "", "")
+    pie = f'{_l1_ico("estadio", 18)}{e(estadio)}' if estadio else f'{_l1_ico("estadio", 18)}Estadio a confirmar'
+    cor = lambda n: _L1_CORTO.get(_l1_slug(n) or "", str(n))
+    return (
+        '<div class="cal-card" style="margin-bottom:14px">'
+        f'<div class="cal-top">{chip}<span>{e(dia)}</span></div>'
+        '<div class="cal-body">'
+        f'<div class="cal-eq">{_escudo_html(p["equipo_local"], 64)}<b>{e(cor(p["equipo_local"]))}</b></div>'
+        f'{centro}'
+        f'<div class="cal-eq">{_escudo_html(p["equipo_visitante"], 64)}<b>{e(cor(p["equipo_visitante"]))}</b></div>'
+        f'</div><div class="cal-pie">{pie}</div></div>'
+    )
+
+
+def _qp_render(p, ns):
+    """Contenido del pronóstico de UN partido (sirve para el diálogo de la tira
+    y para el interior del diálogo del CALENDAR)."""
+    slug = _qp_slug(p["id"])
+    cor = lambda n: _L1_CORTO.get(_l1_slug(n) or "", str(n))
+    local, visita = cor(p["equipo_local"]), cor(p["equipo_visitante"])
+    st.markdown(_qp_card_html(p), unsafe_allow_html=True)
+
+    # ── Sin sesión: invitación a loguearse ──────────────────────────────
+    if st.session_state.get("es_admin"):
+        st.info("Estás como Admin: los pronósticos se cargan desde la boleta de cada jugador.")
+        return
+    jid = st.session_state.get("jugador_id")
+    if not jid:
+        st.markdown(
+            '<div class="qp-lock"><b>Para pronosticar este partido tenés que ingresar.</b>'
+            '<span>Entrá con tu usuario, o creá tu cuenta en un minuto. '
+            'Después te volvemos a traer acá.</span></div>',
+            unsafe_allow_html=True,
+        )
+        if st.button("INGRESAR", key=f"lg_ir_qp_login_{ns}_{slug}", use_container_width=True, type="primary"):
+            _qp_cb_ir_login(slug, "login")
+            st.rerun()
+        if st.button("CREAR CUENTA", key=f"lg_ir_qp_pass_{ns}_{slug}", use_container_width=True):
+            _qp_cb_ir_login(slug, "pass")
+            st.rerun()
+        return
+
+    # ── Con sesión ──────────────────────────────────────────────────────
+    msg = st.session_state.pop("_qp_msg", None)
+    if msg:
+        (st.error if msg[0] == "err" else st.success)(msg[1])
+
+    pron = _qp_pron_cache(jid)
+    prev = pron.get(p["id"])
+    signo_prev = prev.get("signo_pred") if prev else None
+    gl_prev = prev.get("goles_local_pred") if prev else None
+    gv_prev = prev.get("goles_visitante_pred") if prev else None
+    ya_jugado = p.get("goles_local") is not None and p.get("goles_visitante") is not None
+    cerrado = (not ya_jugado) and _pronostico_cerrado(p)
+
+    if prev:
+        txt = _signo_a_texto(signo_prev)
+        if not prev.get("sin_marcador") and gl_prev is not None:
+            txt = f"{gl_prev}-{gv_prev} · {txt}"
+        estado = f"Tu pronóstico: {_html.escape(txt)}"
+    else:
+        estado = "Todavía no pronosticaste este partido"
+    st.markdown(f'<div class="qp-estado">{estado}</div>', unsafe_allow_html=True)
+
+    if ya_jugado:
+        pts = prev.get("puntos") if prev else None
+        if prev and pts is not None:
+            st.markdown(
+                f'<div class="qp-estado ok">{"✅ Resultado exacto · +3 pts" if pts == 3 else "✅ Acertaste el signo · +1 pt" if pts else "❌ No acertaste · 0 pts"}</div>',
+                unsafe_allow_html=True,
+            )
+        st.caption("Este partido ya se jugó: el pronóstico está cerrado.")
+        return
+    if cerrado:
+        st.markdown(
+            f'<div class="qp-lock"><b>🔒 Pronósticos cerrados</b><span>Se cierran {MINUTOS_CIERRE_ANTES} min. antes del partido.</span></div>',
+            unsafe_allow_html=True,
+        )
+        return
+
+    # 1 / X / 2
+    c1, cx, c2 = st.columns(3)
+    for col, cod, nombre in ((c1, "1", local), (cx, "X", "Empate"), (c2, "2", visita)):
+        with col:
+            sel = signo_prev == cod
+            st.button(
+                f"✓ {nombre}" if sel else nombre,
+                key=f"qp_pick_{cod}_{ns}_{slug}",
+                type="primary" if sel else "secondary",
+                use_container_width=True,
+                on_click=_qp_cb_signo, args=(cod, p, slug),
+            )
+
+    # Marcador exacto (opcional, 3 pts) — respeta el interruptor del admin
+    if bool(_cargar_config_app().get("boleta_habilitada", True)):
+        glk, gvk = _qp_claves(slug)
+        st.caption("Opcional · marcador exacto (3 pts)")
+        g1, g2 = st.columns(2)
+        with g1:
+            st.number_input(f"Goles {local}", min_value=0, max_value=15, key=glk,
+                            value=int(gl_prev) if gl_prev is not None else 0)
+        with g2:
+            st.number_input(f"Goles {visita}", min_value=0, max_value=15, key=gvk,
+                            value=int(gv_prev) if gv_prev is not None else 0)
+        b1, b2 = st.columns([2, 1])
+        with b1:
+            st.button("GUARDAR MARCADOR", key=f"qp_save_{ns}_{slug}", use_container_width=True,
+                      on_click=_qp_cb_marcador, args=(p, slug))
+        with b2:
+            st.button("Resetear", key=f"qp_reset_{ns}_{slug}", use_container_width=True,
+                      disabled=prev is None, on_click=_qp_cb_reset, args=(p, slug))
+    elif prev is not None:
+        st.button("Resetear", key=f"qp_reset_{ns}_{slug}", disabled=False,
+                  on_click=_qp_cb_reset, args=(p, slug))
+
+
+def _qp_hero(p):
+    return _lg_hero(
+        f"LIGUE 1 McDONALD’S · JORNADA {_html.escape(str(p.get('fecha_numero', '')))}",
+        "TU <em>PRONÓSTICO</em>",
+        _l1_ico("balon", 28),
+    )
+
+
+@st.dialog("Pronosticar")
+def _l1_dialogo_pronostico(slug):
+    p = _qp_buscar(slug)
+    if p is None:
+        st.info("No encontramos ese partido. Probá de nuevo en unos segundos.")
+        return
+    st.markdown(_qp_hero(p), unsafe_allow_html=True)
+    _qp_render(p, "tira")
+
+
+_QP_JS = r"""
+(function () {
+  var W = window, d = document;
+  try { if (W.__qpClick) d.removeEventListener('click', W.__qpClick, true); } catch (e) {}
+  function slugDe(el, pref) {
+    var cl = el.classList;
+    for (var i = 0; i < cl.length; i++) { if (cl[i].indexOf(pref) === 0) return cl[i].slice(pref.length); }
+    return null;
+  }
+  function h(e) {
+    var t = e.target; if (!t || !t.closest) return;
+    var el = t.closest('.qp-k'); if (!el) return;
+    var s = slugDe(el, 'qp-t-'), pre = 'l1_tpick_';
+    if (!s) { s = slugDe(el, 'qp-c-'); pre = 'cal_pick_'; }
+    if (!s) return;
+    var b = d.querySelector('.st-key-' + pre + s + ' button');
+    if (b) { e.preventDefault(); e.stopPropagation(); b.click(); }
+  }
+  W.__qpClick = h;
+  d.addEventListener('click', h, true);
+})();
+"""
+
+
+def _qp_inyectar_js():
+    lit = json.dumps(_QP_JS).replace("</", "<\\/")
+    components.html(
+        "<script>(function(){try{var d=window.parent.document;var o=d.getElementById('qp-click-js');"
+        "if(o)o.remove();var s=d.createElement('script');s.id='qp-click-js';"
+        "s.textContent=" + lit + ";d.head.appendChild(s);}catch(e){}})();</script>",
+        height=0,
+    )
 
 
 def _cal_mover(delta, fechas):
@@ -4670,6 +5047,20 @@ def _l1_dialogo_calendario():
     if not por_fecha:
         st.info("Todavía no hay partidos cargados en la tabla `partidos`.")
         return
+
+    # Modo pronóstico: se tocó una card → se muestra el pronóstico de ese partido
+    # dentro del mismo diálogo (Streamlit no permite abrir un diálogo dentro de otro).
+    _sel = st.session_state.get("cal_pron_pid")
+    if _sel:
+        _p_sel = next((q for lst in por_fecha.values() for q in lst
+                       if q.get("id") is not None and _qp_slug(q["id"]) == _sel), None)
+        if _p_sel is not None:
+            st.button("‹ Volver al calendario", key="cal_pron_volver", on_click=_cal_volver)
+            st.markdown(_qp_hero(_p_sel), unsafe_allow_html=True)
+            _qp_render(_p_sel, "cal")
+            return
+        st.session_state.pop("cal_pron_pid", None)
+
     fechas = sorted(por_fecha)
     vigente = _l1_fecha_vigente(por_fecha)
     if st.session_state.get("cal_jornada") not in fechas:
@@ -4742,8 +5133,10 @@ def _l1_dialogo_calendario():
         perd_l = " perd" if gan == 2 else ""
         perd_v = " perd" if gan == 1 else ""
         pie = (f'{_l1_ico("estadio", 18)}{e(estadio)}' if estadio else f'{_l1_ico("estadio", 18)}Estadio a confirmar')
+        _qid = p.get("id")
+        _qcls = f" qp-k qp-c-{_qp_slug(_qid)}" if _qid is not None else ""
         grupo.append(
-            '<div class="cal-card">'
+            f'<div class="cal-card{_qcls}">'
             f'<div class="cal-top">{chip}<span>{e(dia_corto)}</span></div>'
             '<div class="cal-body">'
             f'<div class="cal-eq{perd_l}">{_escudo_html(p["equipo_local"], 64)}<b>{e(_corto(p["equipo_local"]))}</b></div>'
@@ -4751,11 +5144,18 @@ def _l1_dialogo_calendario():
             f'<div class="cal-eq{perd_v}">{_escudo_html(p["equipo_visitante"], 64)}<b>{e(_corto(p["equipo_visitante"]))}</b></div>'
             "</div>"
             f'<div class="cal-pie">{pie}</div>'
-            "</div>"
+            + ('<div class="qp-hint-bar">PRONOSTICAR</div>' if _qid is not None else "")
+            + "</div>"
         )
     if grupo:
         html_dias.append(f'<div class="cal-grid">{"".join(grupo)}</div>')
     st.markdown("".join(html_dias), unsafe_allow_html=True)
+    # Botones ocultos: el click en una card (script `_qp_inyectar_js`) aprieta el suyo.
+    with st.container(key="cal_picks"):
+        for p in partidos:
+            if p.get("id") is not None:
+                _s = _qp_slug(p["id"])
+                st.button("·", key=f"cal_pick_{_s}", on_click=_cal_elegir, args=(_s,))
 
 
 def _l1_ir_a_ranking():
@@ -4843,6 +5243,7 @@ with _l1_slot:
         with st.container(key="l1_left"):
             st.markdown(_l1_izquierda_html(), unsafe_allow_html=True)
             if st.button("CALENDAR", key="l1_nav_cal"):
+                st.session_state.pop("cal_pron_pid", None)
                 _l1_dialogo_calendario()
             _ir_boleta = st.button("FACTURE NUMÉRIQUE", key="l1_nav_fact")
             _ir_rank = st.button("RANKING", key="l1_nav_rank")
@@ -4872,6 +5273,7 @@ with _l1_slot:
         with st.container(key="l1_menu_movil"):
             with st.popover("⋮"):
                 if st.button("CALENDAR", key="l1_mnav_cal"):
+                    st.session_state.pop("cal_pron_pid", None)
                     _l1_dialogo_calendario()
                 if st.button("FACTURE NUMÉRIQUE", key="l1_mnav_fact"):
                     _ir_boleta_m = True
@@ -4899,6 +5301,27 @@ with _l1_slot:
             _l1_dialogo_login()
 
     st.markdown(_l1_tira_html(), unsafe_allow_html=True)
+
+    # Pronosticar desde la tira: botones ocultos (uno por partido) que dispara el click en la card.
+    _ids_tira = []
+    for _dia, _ps in (_l1_partidos_tira(_l1_lang_vista()) or []):
+        for _l, _v, _t, _x in _ps:
+            if _x.get("id") is not None and _qp_slug(_x["id"]) not in _ids_tira:
+                _ids_tira.append(_qp_slug(_x["id"]))
+    with st.container(key="l1_tira_picks"):
+        for _s in _ids_tira:
+            if st.button("·", key=f"l1_tpick_{_s}"):
+                _l1_dialogo_pronostico(_s)
+    _qp_inyectar_js()
+
+    # Si se tocó una card sin sesión y se fue a LOGIN / PASS: al loguearse se abre ese partido.
+    _qp_pend = st.session_state.get("_qp_pendiente")
+    if _qp_pend:
+        if sesion_activa and not st.session_state.es_admin:
+            st.session_state.pop("_qp_pendiente", None)
+            _l1_dialogo_pronostico(_qp_pend)
+        elif not _abrir:
+            st.session_state.pop("_qp_pendiente", None)
 
 
 # ══════════════════════════════════════════════════════════════════════════
