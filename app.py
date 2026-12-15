@@ -2822,6 +2822,8 @@ Fecha a confirmar||Date à confirmer||Date to be confirmed
 # ─── calendario ───
 Calendario||Calendrier||Calendar
 PRONOSTICAR||PRONOSTIQUER||PREDICT||=
+GANADORES Y TABLA POR JORNADA||VAINQUEURS ET CLASSEMENT PAR JOURNÉE||WINNERS AND TABLE BY MATCHDAY||=
+VER TABLA COMPLETA · cómo quedaron las posiciones||VOIR LE CLASSEMENT COMPLET · évolution des positions||FULL TABLE · how the positions changed||=
 TU PRONÓSTICO||TON PRONOSTIC||YOUR PREDICTION||=
 ‹ Volver al calendario||‹ Retour au calendrier||‹ Back to calendar||=
 Para pronosticar este partido tenés que ingresar.||Pour pronostiquer ce match, connecte-toi.||You need to log in to predict this match.||=
@@ -5581,10 +5583,13 @@ def _l1_ganadores_html(jid=None):
         vigente = _l1_fecha_vigente(por_fecha) if por_fecha else None
         nombres = {j["id"]: (j.get("nombre") or "") for j in jugadores}
         entradas = []
-        for f in sorted(por_fecha, reverse=True):
+        pos_prev = None          # posiciones acumuladas tras la jornada anterior
+        ids_acum = set()         # partidos de todas las jornadas hasta la actual
+        for f in sorted(por_fecha):
             if vigente is not None and f > vigente:
                 continue
             pj = por_fecha[f]
+            ids_acum |= {p["id"] for p in pj}
             jug = sum(1 for p in pj if p.get("goles_local") is not None and p.get("goles_visitante") is not None)
             if jug == 0:
                 continue
@@ -5594,7 +5599,18 @@ def _l1_ganadores_html(jid=None):
                 if pos == 1 and rk["stats"].get(jid_, {}).get("puntos", 0) > 0
             ]
             ganadores.sort(key=lambda g: nombres.get(g[0], "").lower())
-            entradas.append((f, f == vigente, jug, ganadores))
+            # Tabla COMPLETA tras esta jornada: puntos de la jornada + acumulado + posición
+            rk_ac = _calcular_ranking(jugadores, filas, set(ids_acum))
+            tabla = []
+            for jid_, pos in rk_ac["posicion"].items():
+                pts_j = rk["stats"].get(jid_, {}).get("puntos", 0)
+                pts_a = rk_ac["stats"].get(jid_, {}).get("puntos", 0)
+                mov = None if pos_prev is None else (pos_prev.get(jid_, pos) - pos)
+                tabla.append((pos, jid_, pts_j, pts_a, mov))
+            tabla.sort(key=lambda t: (t[0], -t[2], nombres.get(t[1], "").lower()))
+            pos_prev = dict(rk_ac["posicion"])
+            entradas.append((f, f == vigente, jug, ganadores, tabla))
+        entradas.reverse()   # más reciente primero
     except Exception:
         entradas, nombres = [], {}
 
@@ -5604,7 +5620,7 @@ def _l1_ganadores_html(jid=None):
         '<path d="M8 6H5a2 2 0 002 4h1M16 6h3a2 2 0 01-2 4h-1M12 13v4M8.5 20h7M10 17h4"/></svg>'
     )
     bloques = []
-    for f, en_juego, jug, ganadores in entradas:
+    for f, en_juego, jug, ganadores, tabla in entradas:
         estado = "EN JUEGO" if en_juego else "CERRADA"
         cab = (f'<div class="l1-gn-t"><b>JORNADA {f}</b><span class="l1-gn-est{" l1-gn-vivo" if en_juego else ""}">{estado}</span></div>')
         if not ganadores:
@@ -5623,7 +5639,35 @@ def _l1_ganadores_html(jid=None):
                     f'<span class="l1-pos-pct{" l1-pct-hi" if pct >= 60 else ""}" title="Aciertos: {ac}/{jug}">{pct}%</span>'
                     "</div>"
                 )
-        bloques.append(f'<div class="l1-gn-j">{cab}{filas_g}</div>')
+        filas_t = ""
+        for pos, tid, pts_j, pts_a, mov in tabla:
+            yo = " l1-rk-yo" if jid is not None and tid == jid else ""
+            top = " l1-rk-top" if pos <= 3 else ""
+            if mov is None:
+                mov_html = '<span class="l1-gt-mov">–</span>'
+            elif mov > 0:
+                mov_html = f'<span class="l1-gt-mov l1-gt-up">▲{mov}</span>'
+            elif mov < 0:
+                mov_html = f'<span class="l1-gt-mov l1-gt-dn">▼{-mov}</span>'
+            else:
+                mov_html = '<span class="l1-gt-mov">=</span>'
+            filas_t += (
+                f'<div class="l1-pos-row{yo}">'
+                f'<span class="l1-pos-n{top}">{pos}</span>'
+                f'<span class="l1-pos-club"><b>{_html.escape(nombres.get(tid, ""))}</b></span>'
+                f'<span class="l1-pos-j">+{pts_j}</span>'
+                f'<span class="l1-pos-pts">{pts_a}</span>'
+                f"{mov_html}</div>"
+            )
+        tabla_html = (
+            '<details class="l1-gt"><summary>VER TABLA COMPLETA · cómo quedaron las posiciones</summary>'
+            '<div class="l1-pos-head"><span>#</span><span>Participante</span>'
+            '<span class="c" title="Puntos de esta jornada">Jor.</span>'
+            '<span class="r" title="Puntos acumulados hasta esta jornada">Acum.</span>'
+            '<span class="c" title="Posiciones que subió o bajó respecto de la jornada anterior">±</span></div>'
+            f'<div class="l1-gt-body">{filas_t}</div></details>'
+        ) if tabla else ""
+        bloques.append(f'<div class="l1-gn-j">{cab}{filas_g}{tabla_html}</div>')
     if not bloques:
         bloques = ['<div class="l1-gn-j"><div class="l1-pos-row l1-gn-row"><span></span><span class="l1-pos-club"><b class="l1-gn-nadie">Todavía no hay jornadas con ganador</b></span></div></div>']
 
@@ -5636,10 +5680,10 @@ def _l1_ganadores_html(jid=None):
         '<div class="l1-dd l1-dd-gn" id="ganadores" tabindex="0">'
         f'<div class="l1-dd-btn"><span class="l1-dd-shine"></span><span class="l1-dd-lbl">GANADORES</span>{chevron}</div>'
         '<div class="l1-pos l1-gn">'
-        '<div class="l1-pos-top"><div class="l1-pos-title">GANADORES POR JORNADA</div>'
+        '<div class="l1-pos-top"><div class="l1-pos-title">GANADORES Y TABLA POR JORNADA</div>'
         '<div class="l1-rk-jor"><span>registro fecha a fecha</span></div></div>'
         f'<div class="l1-gn-body">{"".join(bloques)}</div>'
-        '<div class="l1-rk-nota"><b>Pts</b> puntos de la jornada · <b>%</b> efectividad: aciertos sobre partidos jugados.</div>'
+        '<div class="l1-rk-nota"><b>Pts</b> puntos de la jornada · <b>%</b> efectividad: aciertos sobre partidos jugados. En la tabla completa: <b>Jor.</b> puntos de esa jornada · <b>Acum.</b> total hasta ahí · <b>±</b> posiciones ganadas o perdidas.</div>'
         "</div></div>"
     )
 
@@ -5718,6 +5762,21 @@ st.markdown(
     .l1-gn .l1-pos-row.l1-rk-yo { background: rgba(255,128,225,.16) !important; box-shadow: inset 3px 0 0 #FF80E1; }
     .l1-gn-copa { color: #FF80E1; display: inline-flex; align-items: center; }
     .l1-gn-nadie { color: #8FA3AD !important; font-weight: 700 !important; }
+    /* Tabla completa de cada jornada (desplegable) */
+    .l1-gt { background: #1B1B1A; border-top: 1px solid rgba(255,255,255,.08); }
+    .l1-gt summary { cursor: pointer; padding: 9px 14px; list-style: none; color: #FF80E1;
+        font: 800 14px/1 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif; letter-spacing: .6px; }
+    .l1-gt summary::-webkit-details-marker { display: none; }
+    .l1-gt summary::before { content: "▸ "; }
+    .l1-gt[open] summary::before { content: "▾ "; }
+    .l1-gt summary:hover { background: rgba(255,128,225,.10); }
+    .l1-gn .l1-gt .l1-pos-head, .l1-gn .l1-gt .l1-pos-row { grid-template-columns: 34px 1fr 40px 46px 44px; }
+    .l1-gt-body { max-height: 320px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #FF80E1 #1B1B1A; }
+    .l1-gt-body .l1-pos-row:nth-child(odd) { background: #21211F; }
+    .l1-gt-body .l1-pos-row:nth-child(even) { background: #262625; }
+    .l1-gt-mov { text-align: center; font-weight: 800; font-size: 14px; color: #8FA3AD; }
+    .l1-gt-up { color: #2FBF4A; }
+    .l1-gt-dn { color: #E5252A; }
     .l1-pos-pct { text-align: center; font-weight: 700; font-size: 15px; color: #C9D3D8; }
     .l1-pos-pct.l1-pct-hi { color: #FF80E1; font-weight: 800; }
     .l1-rk-body { max-height: 380px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #FF80E1 #1B1B1A; }
