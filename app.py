@@ -2822,6 +2822,18 @@ Fecha a confirmar||Date à confirmer||Date to be confirmed
 # ─── calendario ───
 Calendario||Calendrier||Calendar
 PRONOSTICAR||PRONOSTIQUER||PREDICT||=
+PRONÓSTICOS||PRONOSTICS||PREDICTIONS||=
+PRONÓSTICOS POR PARTIDO||PRONOSTICS PAR MATCH||PREDICTIONS BY MATCH||=
+se revelan cuando arranca cada partido||dévoilés au coup d’envoi de chaque match||revealed at kick-off of each match||=
+¿QUIÉN APOSTÓ A QUÉ?||QUI A PARIÉ SUR QUOI ?||WHO PREDICTED WHAT?||=
+¿CÓMO VIENEN LOS PRONÓSTICOS?||OÙ EN SONT LES PRONOSTICS ?||HOW ARE THE PREDICTIONS SHAPING UP?||=
+Nombres ocultos: se revelan solos cuando arranca el partido.||Noms masqués : dévoilés automatiquement au coup d’envoi.||Names hidden: revealed automatically at kick-off.||=
+PRÓXIMA||PROCHAINE||UPCOMING||=
+Todavía no hay partidos cargados.||Aucun match pour l’instant.||No matches loaded yet.||=
+Antes del partido||Avant le match||Before the match||=
+solo se ve cuántos eligieron 1 / X / 2.||seul le nombre de choix pour 1 / N / 2 est visible.||only the number of picks for 1 / X / 2 is shown.||=
+Desde el pitazo inicial||Dès le coup d’envoi||From kick-off||=
+se revela quién apostó a qué y con qué marcador.||on dévoile qui a parié sur quoi, et avec quel score.||it is revealed who predicted what, and with which score.||=
 GANADORES Y TABLA POR JORNADA||VAINQUEURS ET CLASSEMENT PAR JOURNÉE||WINNERS AND TABLE BY MATCHDAY||=
 VER TABLA COMPLETA · cómo quedaron las posiciones||VOIR LE CLASSEMENT COMPLET · évolution des positions||FULL TABLE · how the positions changed||=
 TU PRONÓSTICO||TON PRONOSTIC||YOUR PREDICTION||=
@@ -5689,6 +5701,191 @@ def _l1_ganadores_html(jid=None):
     )
 
 
+# ══════════════════════════════════════════════════════════════════════════
+# PRONÓSTICOS POR PARTIDO — cuarto desplegable (igual que 04_Pronosticos.py del
+# prode argentino, con el formato de POSICIONES / RANKING / GANADORES).
+#   · Antes de que arranque el partido: solo se muestra CUÁNTOS apostaron a
+#     1 / X / 2 (cantidad y %), nunca quién. Los nombres ni siquiera se
+#     mandan al navegador.
+#   · Desde el pitazo inicial (hora argentina) o si ya se jugó: se revela
+#     quién apostó a qué, con el marcador exacto que puso cada uno y si acertó.
+# Se muestran la jornada vigente y las anteriores (hasta _L1_PRON_JORNADAS).
+# ══════════════════════════════════════════════════════════════════════════
+_L1_PRON_JORNADAS = 5   # cuántas jornadas se listan: la vigente + las 4 anteriores
+
+
+def _l1_pron_comenzo(p):
+    """True si el partido ya arrancó (hora argentina) o ya tiene resultado. Sin
+    fecha/hora válidas NO se considera arrancado: mejor tapar de más."""
+    if p.get("goles_local") is not None and p.get("goles_visitante") is not None:
+        return True
+    fo, ho = _parsear_fecha(p.get("fecha_partido")), _parsear_hora(p.get("hora"))
+    if fo is None or ho is None:
+        return False
+    return datetime.now(TZ_ARG) >= datetime.combine(fo, ho, tzinfo=TZ_ARG)
+
+
+@st.cache_data(ttl=20, show_spinner=False)
+def _l1_pronosticos_html(jid=None, lang="es"):
+    e = _html.escape
+    try:
+        jugadores = _traer_todo("jugadores", "id, nombre, pagado, activo")
+        filas = _traer_todo(
+            "pronosticos",
+            "jugador_id, partido_id, signo_pred, goles_local_pred, goles_visitante_pred, sin_marcador",
+        )
+        partidos = _traer_todo("partidos", "*")
+        hab = {j["id"]: (j.get("nombre") or "") for j in jugadores if j.get("pagado") and j.get("activo", True)}
+        por_pid = {}
+        for r in filas:
+            if r.get("jugador_id") in hab and r.get("signo_pred") in ("1", "X", "2"):
+                por_pid.setdefault(r["partido_id"], {})[r["jugador_id"]] = r
+        por_fecha = {}
+        for p in partidos:
+            try:
+                por_fecha.setdefault(int(p["fecha_numero"]), []).append(p)
+            except (KeyError, TypeError, ValueError):
+                continue
+        vigente = _l1_fecha_vigente(por_fecha) if por_fecha else None
+        fechas = [f for f in sorted(por_fecha, reverse=True) if vigente is not None and f <= vigente][:_L1_PRON_JORNADAS]
+    except Exception:
+        hab, por_pid, por_fecha, vigente, fechas = {}, {}, {}, None, []
+
+    ico_lock = (
+        '<svg class="l1-pr-lockico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" '
+        'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+        '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>'
+    )
+    corto = lambda n: _L1_CORTO.get(_l1_slug(n) or "", str(n))
+
+    def _partido_html(p):
+        local, visita = p["equipo_local"], p["equipo_visitante"]
+        gl, gv = p.get("goles_local"), p.get("goles_visitante")
+        jugado = gl is not None and gv is not None
+        revelado = _l1_pron_comenzo(p)
+        signo_real = None
+        if jugado:
+            signo_real = "1" if gl > gv else ("X" if gl == gv else "2")
+        votos = {"1": [], "X": [], "2": []}
+        for uid, pr in por_pid.get(p["id"], {}).items():
+            votos[pr["signo_pred"]].append((uid, pr))
+        total = sum(len(v) for v in votos.values())
+        sin = [uid for uid in hab if uid not in por_pid.get(p["id"], {})]
+
+        if jugado:
+            centro = f'{e(str(gl))}<i>-</i>{e(str(gv))}'
+        else:
+            _d, h = _l1_hora_local(_parsear_fecha(p.get("fecha_partido")), _parsear_hora(p.get("hora")), lang)
+            centro = e(_l1_hora_12(h) if h else "TBC")
+        cab = (
+            '<summary class="l1-pr-s">'
+            f'<span class="l1-pr-eq l">{e(corto(local))}<span class="l1-esc">{_escudo_html(local, 26)}</span></span>'
+            f'<span class="l1-pr-mid{" jug" if jugado else ""}">{centro}</span>'
+            f'<span class="l1-pr-eq r"><span class="l1-esc">{_escudo_html(visita, 26)}</span>{e(corto(visita))}</span>'
+            f'<span class="l1-pr-st">{"" if revelado else ico_lock}</span>'
+            "</summary>"
+        )
+
+        def _op(cod, etiqueta):
+            n = len(votos[cod])
+            pct = round(100 * n / total) if total else 0
+            chips = ""
+            if revelado and votos[cod]:
+                lista = []
+                for uid, pr in sorted(votos[cod], key=lambda x: hab.get(x[0], "").lower()):
+                    cls = "l1-pr-chip"
+                    if jugado:
+                        cls += " ok" if cod == signo_real else " ko"
+                    if jid is not None and uid == jid:
+                        cls += " yo"
+                    marc = ""
+                    if pr.get("goles_local_pred") is not None and pr.get("goles_visitante_pred") is not None \
+                            and not pr.get("sin_marcador"):
+                        marc = f'<em>{pr["goles_local_pred"]}-{pr["goles_visitante_pred"]}</em>'
+                    lista.append(f'<span class="{cls}">{e(hab.get(uid, ""))}{marc}</span>')
+                chips = f'<div class="l1-pr-chips">{"".join(lista)}</div>'
+            return (
+                f'<div class="l1-pr-op o{cod}">'
+                f'<div class="l1-pr-oh"><b class="l1-pr-sg">{cod}</b><span class="l1-pr-lb">{etiqueta}</span>'
+                f'<span class="l1-pr-n">{n}</span><span class="l1-pr-pc">{pct}%</span></div>'
+                f'<div class="l1-pr-bar"><i style="width:{pct}%"></i></div>{chips}</div>'
+            )
+
+        if revelado:
+            titulo = "¿QUIÉN APOSTÓ A QUÉ?"
+        else:
+            titulo = "¿CÓMO VIENEN LOS PRONÓSTICOS?"
+        cuerpo = (
+            f'<div class="l1-pr-q">{titulo}</div>'
+            + _op("1", e(corto(local))) + _op("X", "Empate") + _op("2", e(corto(visita)))
+        )
+        if sin:
+            if revelado:
+                nombres = "".join(
+                    f'<span class="l1-pr-chip nn{" yo" if jid is not None and uid == jid else ""}">{e(hab[uid])}</span>'
+                    for uid in sorted(sin, key=lambda u: hab[u].lower())
+                )
+                cuerpo += f'<div class="l1-pr-sin"><span>Sin pronóstico</span> <b>({len(sin)})</b></div><div class="l1-pr-chips">{nombres}</div>'
+            else:
+                cuerpo += f'<div class="l1-pr-sin"><span>Sin pronóstico</span> <b>({len(sin)})</b></div>'
+        if not revelado:
+            cuerpo += (
+                f'<div class="l1-pr-lock">{ico_lock}'
+                '<span>Nombres ocultos: se revelan solos cuando arranca el partido.</span></div>'
+            )
+        return f'<details class="l1-pr">{cab}<div class="l1-pr-c">{cuerpo}</div></details>'
+
+    bloques = []
+    for f in fechas:
+        pj = sorted(
+            por_fecha[f],
+            key=lambda p: (
+                _parsear_fecha(p.get("fecha_partido")) or datetime.max.date(),
+                _parsear_hora(p.get("hora")) or datetime.max.time(),
+                str(p.get("equipo_local")),
+            ),
+        )
+        hubo = any(_l1_pron_comenzo(p) for p in pj)
+        if f == vigente:
+            estado, vivo = ("EN JUEGO", True) if hubo else ("PRÓXIMA", True)
+        else:
+            estado, vivo = "CERRADA", False
+        filas_h, ultimo = [], object()
+        for p in pj:
+            d, _h = _l1_hora_local(_parsear_fecha(p.get("fecha_partido")), _parsear_hora(p.get("hora")), lang)
+            if d != ultimo:
+                filas_h.append(
+                    f'<div class="l1-pr-dia">{e(f"{_L1_DIAS[d.weekday()]} {d.day} {_L1_MESES[d.month - 1]}" if d else "DATE TBC")}</div>'
+                )
+                ultimo = d
+            filas_h.append(_partido_html(p))
+        bloques.append(
+            f'<details class="l1-prj"{" open" if f == vigente else ""}>'
+            f'<summary class="l1-gn-t"><b>JORNADA {f}</b>'
+            f'<span class="l1-gn-est{" l1-gn-vivo" if vivo else ""}">{estado}</span></summary>'
+            f'{"".join(filas_h)}</details>'
+        )
+    if not bloques:
+        bloques = ['<div class="l1-pr-vacio">Todavía no hay partidos cargados.</div>']
+
+    chevron = (
+        '<svg class="l1-dd-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" '
+        'stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">'
+        '<polyline points="5 9 12 16 19 9"/></svg>'
+    )
+    return (
+        '<div class="l1-dd l1-dd-pr" id="pronosticos" tabindex="0">'
+        f'<div class="l1-dd-btn"><span class="l1-dd-shine"></span><span class="l1-dd-lbl">PRONÓSTICOS</span>{chevron}</div>'
+        '<div class="l1-pos l1-pr-box">'
+        '<div class="l1-pos-top"><div class="l1-pos-title">PRONÓSTICOS POR PARTIDO</div>'
+        '<div class="l1-rk-jor"><span>se revelan cuando arranca cada partido</span></div></div>'
+        f'<div class="l1-pr-body">{"".join(bloques)}</div>'
+        '<div class="l1-rk-nota"><b>Antes del partido</b> solo se ve cuántos eligieron 1 / X / 2. '
+        '<b>Desde el pitazo inicial</b> se revela quién apostó a qué y con qué marcador.</div>'
+        "</div></div>"
+    )
+
+
 def _l1_videos_html():
     e = lambda x: _html.escape(str(x or ""), quote=True)
     play = (
@@ -5815,13 +6012,66 @@ st.markdown(
         border: 1px solid rgba(255,255,255,.14); color: #E8E6E1 !important;
         font: 700 14px/1 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif; letter-spacing: .4px; transition: border-color .2s, color .2s; }
     .l1-vd-pie a:hover { border-color: #FF80E1; color: #FF80E1 !important; }
+    /* PRONÓSTICOS por partido (desplegable): mismo lenguaje que GANADORES */
+    .l1-pr-body { max-height: 420px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #FF80E1 #1B1B1A; }
+    .l1-prj > summary { cursor: pointer; list-style: none; }
+    .l1-prj > summary::-webkit-details-marker, .l1-pr > summary::-webkit-details-marker { display: none; }
+    .l1-prj > summary::after { content: "▾"; color: #8FA3AD; margin-left: 4px; }
+    .l1-prj:not([open]) > summary::after { content: "▸"; }
+    .l1-prj > summary:hover { background: #222220; }
+    .l1-pr-dia { padding: 9px 14px 5px; background: #1B1B1A; color: #A9A7A2;
+        font: 700 14px/1 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif; letter-spacing: .3px; }
+    .l1-pr { background: #21211F; border-bottom: 1px solid rgba(255,255,255,.05); }
+    .l1-pr:nth-of-type(even) { background: #262625; }
+    .l1-pr-s { display: grid; grid-template-columns: 1fr auto 1fr 20px; align-items: center; gap: 8px;
+        padding: 0 10px 0 12px; height: 44px; cursor: pointer; list-style: none; box-sizing: border-box; }
+    .l1-pr-s:hover { background: #2E2E2B; box-shadow: inset 3px 0 0 #FF80E1; }
+    .l1-pr[open] > .l1-pr-s { background: #2E2E2B; box-shadow: inset 3px 0 0 #FF80E1; }
+    .l1-pr-eq { display: flex; align-items: center; gap: 7px; min-width: 0; white-space: nowrap;
+        font: 700 16px/1 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif; color: #F7F7F6; }
+    .l1-pr-eq.l { justify-content: flex-end; text-align: right; }
+    .l1-pr-mid { min-width: 52px; text-align: center; font: 800 19px/1 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif;
+        color: #FF80E1; letter-spacing: -.3px; white-space: nowrap; }
+    .l1-pr-mid.jug { color: #fff; }
+    .l1-pr-mid i { font-style: normal; color: #FF80E1; margin: 0 2px; }
+    .l1-pr-st { display: flex; justify-content: center; color: #8FA3AD; }
+    .l1-pr-c { padding: 6px 14px 14px; background: #1B1B1A; border-top: 1px solid rgba(255,255,255,.06); }
+    .l1-pr-q { padding: 8px 0 6px; text-align: center; color: #8FA3AD;
+        font: 800 13px/1 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif; letter-spacing: 1px; }
+    .l1-pr-op { margin: 0 0 9px; }
+    .l1-pr-oh { display: flex; align-items: center; gap: 8px; font-family: 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif; }
+    .l1-pr-sg { flex: 0 0 24px; height: 24px; display: grid; place-items: center; border-radius: 7px; font-weight: 800; font-size: 15px; color: #0E0E0E; }
+    .l1-pr-op.o1 .l1-pr-sg { background: #2FBF4A; } .l1-pr-op.oX .l1-pr-sg { background: #C9D3D8; } .l1-pr-op.o2 .l1-pr-sg { background: #FF80E1; }
+    .l1-pr-lb { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; font-size: 16px; color: #F7F7F6; }
+    .l1-pr-n { font-weight: 800; font-size: 20px; color: #fff; }
+    .l1-pr-pc { min-width: 38px; text-align: right; font-weight: 700; font-size: 14px; color: #8FA3AD; }
+    .l1-pr-bar { height: 5px; margin: 4px 0 0; border-radius: 3px; background: rgba(255,255,255,.08); overflow: hidden; }
+    .l1-pr-bar i { display: block; height: 100%; border-radius: 3px; }
+    .l1-pr-op.o1 .l1-pr-bar i { background: #2FBF4A; } .l1-pr-op.oX .l1-pr-bar i { background: #C9D3D8; } .l1-pr-op.o2 .l1-pr-bar i { background: #FF80E1; }
+    .l1-pr-chips { display: flex; flex-wrap: wrap; gap: 5px; margin: 7px 0 2px; }
+    .l1-pr-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px;
+        background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); color: #E8E6E1;
+        font: 700 14px/1.1 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif; }
+    .l1-pr-chip em { font-style: normal; font-weight: 800; color: #FF80E1; }
+    .l1-pr-chip.ok { background: rgba(47,191,74,.16); border-color: rgba(47,191,74,.5); }
+    .l1-pr-chip.ko { background: rgba(229,37,42,.14); border-color: rgba(229,37,42,.45); }
+    .l1-pr-chip.ok em { color: #2FBF4A; } .l1-pr-chip.ko em { color: #E5252A; }
+    .l1-pr-chip.nn { color: #8FA3AD; border-style: dashed; background: transparent; }
+    .l1-pr-chip.yo { box-shadow: 0 0 0 1px #FF80E1; }
+    .l1-pr-sin { margin: 4px 0 0; color: #8FA3AD; font: 700 14px/1 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif; }
+    .l1-pr-sin b { color: #C9D3D8; }
+    .l1-pr-lock { display: flex; align-items: center; gap: 8px; margin-top: 12px; padding: 10px 12px; border-radius: 10px;
+        border: 1px dashed rgba(255,255,255,.2); color: #A9A7A2; background: rgba(255,255,255,.03);
+        font: 700 14px/1.2 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif; }
+    .l1-pr-lock .l1-pr-lockico { color: #FF80E1; flex: 0 0 auto; }
+    .l1-pr-vacio { padding: 16px 14px; color: #8FA3AD; font: 700 16px/1 'Sofia Sans Extra Condensed', 'Bebas Neue', sans-serif; }
     @media (max-width: 760px) { .l1-dds .l1-dd { width: 100%; } .l1-dds .l1-pos { max-width: 100%; } }
     </style>
     """,
     unsafe_allow_html=True,
 )
 st.markdown(
-    '<div class="l1-dds">' + _l1_tabla_html() + _l1_ranking_html(st.session_state.jugador_id) + _l1_ganadores_html(st.session_state.jugador_id) + _l1_videos_html() + "</div>",
+    '<div class="l1-dds">' + _l1_tabla_html() + _l1_ranking_html(st.session_state.jugador_id) + _l1_ganadores_html(st.session_state.jugador_id) + _l1_pronosticos_html(st.session_state.jugador_id, _l1_lang_vista()) + _l1_videos_html() + "</div>",
     unsafe_allow_html=True,
 )
 
