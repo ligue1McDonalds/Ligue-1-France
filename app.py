@@ -4788,8 +4788,9 @@ def _qp_guardar(p, gl, gv, sin_marcador):
             "puntos": None, "sin_marcador": sin_marcador,
         }
         _qp_limpiar_boleta(jid, p["id"])
-        st.toast(f"Pronóstico guardado: {_signo_a_texto(signo)}" if sin_marcador
-                 else f"Pronóstico guardado: {gl}-{gv} ({_signo_a_texto(signo)})", icon="✅")
+        # OJO: no usar st.toast acá: dentro de un diálogo rompe el re-render (pantalla en blanco).
+        st.session_state["_qp_msg"] = ("ok", "✅ Pronóstico guardado: " + (
+            _signo_a_texto(signo) if sin_marcador else f"{gl}-{gv} ({_signo_a_texto(signo)})"))
         return True
     except Exception as ex_:
         st.session_state["_qp_msg"] = ("err", f"No se pudo guardar: {ex_}")
@@ -4828,7 +4829,7 @@ def _qp_cb_reset(p, slug):
         for k in _qp_claves(slug):
             st.session_state.pop(k, None)
         _qp_limpiar_boleta(jid, p["id"])
-        st.toast("Pronóstico reseteado.", icon="🔄")
+        st.session_state["_qp_msg"] = ("ok", "🔄 Pronóstico reseteado.")
     except Exception as ex_:
         st.session_state["_qp_msg"] = ("err", f"No se pudo resetear: {ex_}")
 
